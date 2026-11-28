@@ -1,0 +1,8 @@
+<!DOCTYPE html><html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verificar correo · ENSEÑA-ME</title><link rel="stylesheet" href="/css/estilos.css"></head>
+<body><header><a class="marca" href="/">ENSEÑA-ME</a><nav th:replace="~{fragmentos/navegacion :: principal}"></nav></header>
+<main class="cuenta"><section class="panel-cuenta"><p class="etiqueta">TU CUENTA EN ENSEÑA-ME</p>
+<section th:if="${enlaceValido}"><h1>Confirma tu correo</h1><p>Pulsa el botón para completar el registro que solicitaste. Si no lo solicitaste, cierra esta página.</p>
+<form th:action="@{/confirmar-correo}" method="post"><input type="hidden" name="token" th:value="${tokenConfirmacion}"><button>Confirmar mi correo</button></form></section>
+<section th:unless="${enlaceValido}"><h1>Este enlace ya no está disponible</h1><p>Puede haber vencido, haberse utilizado o haber sido reemplazado por uno nuevo.</p><p><a href="/registro/pendiente">Solicitar otro enlace</a></p><p><a href="/ingresar">Ya confirmé mi correo: ingresar</a></p></section>
+</section></main><footer>ENSEÑA-ME · Orientación entre estudiantes</footer></body></html>

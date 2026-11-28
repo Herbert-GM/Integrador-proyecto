@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirma tu correo · ENSEÑA-ME</title><link rel="stylesheet" href="/css/estilos.css"></head>
+<body><header><a class="marca" href="/">ENSEÑA-ME</a><nav th:replace="~{fragmentos/navegacion :: principal}"></nav></header>
+<main class="cuenta"><section class="panel-cuenta"><p class="etiqueta">UN PASO MÁS</p><h1>Revisa tu correo</h1>
+<p>Si hay un registro pendiente para esa dirección, recibirás un enlace para confirmarlo. Revisa también la carpeta de spam. El enlace vence en 30 minutos.</p>
+<p>Tu cuenta estará disponible para iniciar sesión después de confirmar el correo.</p>
+<p class="nota" th:if="${param.reenviado}">Solicitud recibida. Espera al menos un minuto entre reenvíos y utiliza el enlace más reciente.</p>
+<p class="errores" role="alert" th:if="${correoNoDisponible}">No se pudo enviar el correo en este momento. Inténtalo de nuevo más tarde.</p>
+<h2>¿No llegó el mensaje?</h2><form th:action="@{/registro/reenviar}" th:object="${reenvio}" method="post">
+<p class="errores" role="alert" th:if="${#fields.hasAnyErrors()}">Escribe una dirección de correo válida.</p>
+<label for="correo">Correo electrónico</label><input id="correo" th:field="*{correo}" type="email" maxlength="254" autocomplete="email" required>
+<button>Solicitar otro enlace</button></form><p><a href="/ingresar">Volver a iniciar sesión</a></p></section></main>
+<footer>ENSEÑA-ME · Orientación entre estudiantes</footer></body></html>

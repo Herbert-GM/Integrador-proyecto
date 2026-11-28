@@ -22,7 +22,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class MonitoreoFilter extends OncePerRequestFilter {
     private static final Logger LOG = LoggerFactory.getLogger(MonitoreoFilter.class);
     private static final Set<String> RUTAS = Set.of("/", "/catalogo", "/ingresar", "/registro",
-            "/mi-perfil", "/suscripcion", "/suscripcion/activar", "/salir", "/vivo", "/salud", "/error");
+            "/mi-perfil", "/suscripcion", "/suscripcion/activar", "/salir", "/vivo", "/salud", "/error",
+            "/confirmar-correo", "/registro/pendiente", "/registro/reenviar");
     private static final Set<String> METODOS = Set.of("GET", "POST", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS");
 
     @Override

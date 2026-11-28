@@ -20,7 +20,7 @@ public class SeguridadConfig {
         }
         http.authorizeHttpRequests(auth -> {
             if (cuentas) {
-                auth.requestMatchers("/ingresar", "/registro").permitAll()
+                auth.requestMatchers("/ingresar", "/registro", "/registro/pendiente", "/registro/reenviar", "/confirmar-correo").permitAll()
                     .requestMatchers("/mi-perfil", "/suscripcion", "/suscripcion/activar").authenticated();
             }
             auth

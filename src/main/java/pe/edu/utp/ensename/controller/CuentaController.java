@@ -15,11 +15,14 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import pe.edu.utp.ensename.repository.CuentaRepository;
 import pe.edu.utp.ensename.model.PaisTelefono;
+import pe.edu.utp.ensename.service.VerificacionCorreoService;
+import pe.edu.utp.ensename.service.EmisorCorreo;
 
 @Controller @Profile({"sqlserver", "postgres"})
 public class CuentaController {
     private final CuentaRepository repo; private final PasswordEncoder encoder; private final Clock clock;
-    public CuentaController(CuentaRepository repo,PasswordEncoder encoder,Clock clock){this.repo=repo;this.encoder=encoder;this.clock=clock;}
+    private final VerificacionCorreoService verificacion;
+    public CuentaController(CuentaRepository repo,PasswordEncoder encoder,Clock clock,VerificacionCorreoService verificacion){this.repo=repo;this.encoder=encoder;this.clock=clock;this.verificacion=verificacion;}
     public static class Registro {
         @NotBlank @Size(max=120) public String nombre;
         @NotBlank @Email @Size(max=254) public String correo;
@@ -41,12 +44,21 @@ public class CuentaController {
         public boolean isPublicar(){return publicar;}public void setPublicar(boolean v){publicar=v;}
     }
     @GetMapping("/ingresar") String ingreso(){return "ingresar";}
+    @ModelAttribute("verificacionRequerida") public boolean verificacionRequerida(){return verificacion.habilitada();}
     @GetMapping("/registro") String registro(Model m){m.addAttribute("registro",new Registro());return "registro";}
     @PostMapping("/registro") String registrar(@Valid @ModelAttribute("registro") Registro f,BindingResult errores){
         if(f.clave!=null&&f.clave.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)errores.rejectValue("clave","longitud","La contraseña admite hasta 72 bytes UTF-8.");
         if(errores.hasErrors())return "registro";
-        try{repo.registrar(f.nombre.strip(),f.correo.strip().toLowerCase(Locale.ROOT),encoder.encode(f.clave));}
-        catch(DuplicateKeyException e){errores.reject("registro","No se pudo registrar esa cuenta. Prueba iniciar sesión o utiliza otro correo.");return "registro";}
+        try{
+            String correo=f.correo.strip().toLowerCase(Locale.ROOT), hash=encoder.encode(f.clave);
+            if(verificacion.habilitada()){
+                verificacion.solicitar(f.nombre.strip(),correo,hash);
+                return "redirect:/registro/pendiente";
+            }
+            repo.registrar(f.nombre.strip(),correo,hash);
+        }
+        catch(EmisorCorreo.NoDisponible e){errores.reject("registro","No se pudo enviar el correo. Inténtalo de nuevo más tarde o solicita un reenvío.");return "registro";}
+        catch(DuplicateKeyException e){if(verificacion.habilitada())return "redirect:/registro/pendiente";errores.reject("registro","No se pudo registrar esa cuenta. Prueba iniciar sesión o utiliza otro correo.");return "registro";}
         return "redirect:/ingresar?registrado";
     }
     private CuentaRepository.Cuenta propia(Principal p){return repo.cuenta(p.getName()).filter(CuentaRepository.Cuenta::habilitado).orElseThrow(()->new ResponseStatusException(HttpStatus.FORBIDDEN));}
