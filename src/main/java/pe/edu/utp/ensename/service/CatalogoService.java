@@ -19,10 +19,26 @@ public class CatalogoService {
     }
 
     public List<Orientador> buscar(Especialidad especialidad) {
+        return buscar(especialidad, "");
+    }
+
+    public List<Orientador> buscar(Especialidad especialidad, String consulta) {
+        String texto = normalizar(consulta == null ? "" : consulta);
+        List<String> palabras = texto.isBlank() ? List.of() : List.of(texto.split("\\s+"));
         var ahora = clock.instant();
         return repository.buscarTodos().stream().filter(p -> p.visibleEn(ahora))
             .filter(p -> especialidad == null || p.especialidades().contains(especialidad))
+            .filter(p -> {
+                String contenido = normalizar(p.nombre() + " " + p.descripcion() + " "
+                    + p.especialidades().stream().map(Especialidad::getNombre).collect(java.util.stream.Collectors.joining(" ")));
+                return palabras.stream().allMatch(contenido::contains);
+            })
             .sorted(Comparator.comparing(Orientador::nombre).thenComparingLong(Orientador::id)).toList();
+    }
+
+    private static String normalizar(String texto) {
+        return java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+", "").toLowerCase(java.util.Locale.ROOT).strip();
     }
 
     public Optional<Orientador> detalleVisible(long id) {

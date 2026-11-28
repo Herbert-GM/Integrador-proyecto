@@ -61,6 +61,6 @@ public class CuentaController {
         if(errores.hasErrors()){m.addAttribute("especialidades",permitidas);return "mi-perfil";}
         repo.guardar(c.id(),f.descripcion.strip(),internacional,f.especialidades,f.publicar);return "redirect:/mi-perfil?guardado";
     }
-    @GetMapping("/suscripcion") String suscripcion(Principal p,Model m){var s=repo.suscripcion(propia(p).id());m.addAttribute("suscripcion",s);m.addAttribute("vigente",s!=null&&s.vigenteEn(clock.instant()));return "suscripcion";}
+    @GetMapping("/suscripcion") String suscripcion(Principal p,Model m){var s=repo.suscripcion(propia(p).id());m.addAttribute("suscripcion",s);m.addAttribute("vigente",s!=null&&s.vigenteEn(clock.instant()));if(s!=null){var formato=java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM 'de' uuuu, HH:mm",java.util.Locale.forLanguageTag("es-PE")).withZone(pe.edu.utp.ensename.model.Suscripcion.LIMA);m.addAttribute("inicioLegible",formato.format(s.inicio()));m.addAttribute("finLegible",formato.format(s.fin()));}return "suscripcion";}
     @PostMapping("/suscripcion/activar") String activar(Principal p){repo.activar(propia(p).id(),clock.instant());return "redirect:/suscripcion?activada";}
 }

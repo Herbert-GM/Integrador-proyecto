@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"><body>
+<nav th:fragment="principal" aria-label="Principal">
+  <a href="/catalogo" th:classappend="${paginaActual == '/catalogo' ? 'activo' : ''}" th:attr="aria-current=${paginaActual == '/catalogo' ? 'page' : null}">Explorar orientadores</a>
+  <a th:if="${sesionIniciada}" href="/mi-perfil" th:classappend="${paginaActual == '/mi-perfil' ? 'activo' : ''}" th:attr="aria-current=${paginaActual == '/mi-perfil' ? 'page' : null}">Mi perfil</a>
+  <a th:if="${sesionIniciada}" href="/suscripcion" th:classappend="${paginaActual == '/suscripcion' ? 'activo' : ''}" th:attr="aria-current=${paginaActual == '/suscripcion' ? 'page' : null}">Mi suscripción</a>
+  <a th:if="${!sesionIniciada}" th:href="${cuentasDisponibles ? '/registro' : '/#orientar'}">Quiero orientar</a>
+  <a th:if="${cuentasDisponibles && !sesionIniciada}" href="/ingresar">Ingresar</a>
+  <span th:unless="${cuentasDisponibles}" class="proximo">Cuentas · próximamente</span>
+</nav>
+</body></html>

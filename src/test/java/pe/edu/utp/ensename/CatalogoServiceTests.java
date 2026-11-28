@@ -31,6 +31,19 @@ class CatalogoServiceTests {
         assertThat(service.buscar(null)).isEmpty();
         assertThat(service.detalleVisible(1)).isEmpty();
     }
+    @Test void buscaPorNombreTemaYAcentosYCombinaEspecialidad() {
+        var service=new CatalogoService(new DemoOrientadorRepository(clock),clock);
+        assertThat(service.buscar(null,"  SOFIA  ")).extracting(Orientador::id).containsExactly(10L);
+        assertThat(service.buscar(null,"java bases")).extracting(Orientador::id).containsExactly(9L);
+        assertThat(service.buscar(Especialidad.MATEMATICAS,"java")).isEmpty();
+        assertThat(service.buscar(null,"matematicas")).hasSize(4);
+        assertThat(service.buscar(null," \t ")).hasSize(8);
+    }
+    @Test void busquedaNoRevelaOcultosVencidosNiTelefonos() {
+        var service=new CatalogoService(new DemoOrientadorRepository(clock),clock);
+        for(String consulta:List.of("Paula","Perfil oculto","Perfil incompleto","51900000001","' OR 1=1 --"))
+            assertThat(service.buscar(null,consulta)).isEmpty();
+    }
     @Test void noExponeCuentaDeshabilitadaTelefonoInvalidoOSinSuscripcion() {
         var s = Suscripcion.activar(ahora, null);
         var especialidades = Set.of(Especialidad.PROGRAMACION);

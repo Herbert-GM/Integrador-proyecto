@@ -43,6 +43,20 @@ class EnsenameApplicationTests {
     @Test void filtroDesconocidoSeRechaza() throws Exception {
         mvc.perform(get("/catalogo").param("especialidad", "INVALIDA")).andExpect(status().isBadRequest());
     }
+    @Test void busquedaRenderizaResultadoYConservaConsulta() throws Exception {
+        mvc.perform(get("/catalogo").param("q","sofia")).andExpect(status().isOk())
+            .andExpect(content().string(containsString("Sofía · perfil de ejemplo")))
+            .andExpect(content().string(not(containsString("Ana · perfil de ejemplo"))))
+            .andExpect(content().string(containsString("value=\"sofia\"")))
+            .andExpect(content().string(containsString("Limpiar filtros")));
+    }
+    @Test void consultaInexistenteMuestraSalidaYTextoSeEscapa() throws Exception {
+        mvc.perform(get("/catalogo").param("q","<script>alert(1)</script>"))
+            .andExpect(status().isOk()).andExpect(content().string(containsString("No encontramos orientadores")))
+            .andExpect(content().string(not(containsString("<script>alert(1)</script>"))))
+            .andExpect(content().string(containsString("&lt;script&gt;")));
+        mvc.perform(get("/catalogo").param("q","x".repeat(81))).andExpect(status().isBadRequest());
+    }
     @Test void endpointsDeEscrituraNoEstanAbiertos() throws Exception {
         mvc.perform(post("/orientadores/1")).andExpect(status().isForbidden());
     }

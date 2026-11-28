@@ -125,6 +125,17 @@ class CuentasSeguridadTests {
             .andExpect(view().name("mi-perfil"));
         assertThat(repo.buscarPorId(id).orElseThrow().whatsapp()).isEqualTo("51900000001");
     }
+    @Test void navegacionDistingueSesionYFechasSonLegibles() throws Exception {
+        mvc.perform(get("/catalogo")).andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/ingresar\"")));
+        mvc.perform(get("/catalogo").with(user(correo)))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Mi suscripción")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("href=\"/ingresar\""))));
+        long id=repo.cuenta(correo).orElseThrow().id();repo.activar(id,java.time.Instant.parse("2026-11-28T15:30:00Z"));
+        mvc.perform(get("/suscripcion").with(user(correo)))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("28 de noviembre de 2026, 10:30")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("28 de diciembre de 2026, 10:30")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("[America/Lima]"))));
+    }
     @Test void contactoNoAceptaNumeroNiDestinoDelVisitante() throws Exception {
         long id = repo.cuenta(correo).orElseThrow().id();
         repo.guardar(id, "Orientación", "51900000001", java.util.Set.of(1), true);

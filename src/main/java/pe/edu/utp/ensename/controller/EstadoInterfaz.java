@@ -8,4 +8,9 @@ public class EstadoInterfaz {
  @ModelAttribute("cuentasDisponibles") public boolean cuentas(){return environment.acceptsProfiles(Profiles.of("sqlserver", "postgres"));}
  @ModelAttribute("esDemostracion") public boolean demostracion(){return environment.acceptsProfiles(Profiles.of("demo", "exposicion"));}
  @ModelAttribute("contactosDisponibles") public boolean contactos(){return cuentas()&&!demostracion();}
+ @ModelAttribute("sesionIniciada") public boolean sesion(java.security.Principal principal){
+  return principal instanceof org.springframework.security.core.Authentication auth
+      && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+ }
+ @ModelAttribute("paginaActual") public String pagina(jakarta.servlet.http.HttpServletRequest request){return request.getRequestURI();}
 }

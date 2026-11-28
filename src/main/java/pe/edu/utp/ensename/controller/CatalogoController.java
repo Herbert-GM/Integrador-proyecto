@@ -17,10 +17,13 @@ public class CatalogoController {
     String inicio() { return "index"; }
 
     @GetMapping("/catalogo")
-    String catalogo(@RequestParam(required = false) Especialidad especialidad, Model model) {
+    String catalogo(@RequestParam(required = false) Especialidad especialidad,
+            @RequestParam(defaultValue = "") String q, Model model) {
+        if (q.length() > 80) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         model.addAttribute("especialidades", Especialidad.values());
         model.addAttribute("seleccionada", especialidad);
-        model.addAttribute("orientadores", catalogo.buscar(especialidad));
+        model.addAttribute("consulta", q.strip());
+        model.addAttribute("orientadores", catalogo.buscar(especialidad, q));
         return "catalogo";
     }
 
