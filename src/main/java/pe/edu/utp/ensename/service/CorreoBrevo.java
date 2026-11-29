@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Envío HTTPS: no utiliza SMTP ni registra destinatarios, tokens o respuestas. */
 public class CorreoBrevo implements EmisorCorreo {
+    private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(CorreoBrevo.class);
     private final String clave;
     private final String remitente;
     private final ObjectMapper json;
@@ -30,8 +31,11 @@ public class CorreoBrevo implements EmisorCorreo {
                 .timeout(Duration.ofSeconds(10)).header("api-key",clave).header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(cuerpo,java.nio.charset.StandardCharsets.UTF_8)).build();
             var respuesta=cliente.send(peticion,HttpResponse.BodyHandlers.discarding());
-            if(respuesta.statusCode()!=201)throw new EmisorCorreo.NoDisponible();
-        } catch(InterruptedException e){Thread.currentThread().interrupt();throw new EmisorCorreo.NoDisponible();}
-        catch(java.io.IOException|IllegalArgumentException e){throw new EmisorCorreo.NoDisponible();}
+            if(respuesta.statusCode()!=201){
+                log.warn("correo_confirmacion proveedor=brevo resultado=rechazado estado_http={}",respuesta.statusCode());
+                throw new EmisorCorreo.NoDisponible();
+            }
+        } catch(InterruptedException e){Thread.currentThread().interrupt();log.warn("correo_confirmacion proveedor=brevo resultado=interrumpido");throw new EmisorCorreo.NoDisponible();}
+        catch(java.io.IOException|IllegalArgumentException e){log.warn("correo_confirmacion proveedor=brevo resultado=fallo_conexion_o_configuracion");throw new EmisorCorreo.NoDisponible();}
     }
 }

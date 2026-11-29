@@ -124,7 +124,9 @@ class VerificacionCorreoTests {
     @Test void falloDeEnvioReviertePendienteSinHabilitarCuenta() throws Exception {
         doThrow(new EmisorCorreo.NoDisponible()).when(emisor).enviarConfirmacion(anyString(),anyString());
         mvc.perform(post("/registro").with(origen()).with(csrf()).param("nombre","Ejemplo").param("correo",correo).param("clave",CLAVE))
-            .andExpect(view().name("registro")).andExpect(model().hasErrors());
+            .andExpect(view().name("registro")).andExpect(model().hasErrors())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("No se pudo enviar el correo")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("La contraseña debe tener entre 12 y 64"))));
         assertThat(cuentas.cuenta(correo)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM dbo.RegistroPendiente WHERE correo=?",Integer.class,correo)).isZero();
     }
