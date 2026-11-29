@@ -22,5 +22,5 @@ if ($ConCuenta) {
     Write-Output 'Cuenta de ensayo exclusivamente local: orientador@demo.invalid / Demostracion 2026!'
 }
 Write-Output "Demostración local: http://127.0.0.1:$Puerto — perfiles ficticios y WhatsApp desactivado. Ctrl+C para salir."
-& $java -jar $jar @opciones '--server.address=127.0.0.1' "--server.port=$Puerto"
+& $java -jar $jar @opciones '--ensename.correo.habilitado=false' '--server.address=127.0.0.1' "--server.port=$Puerto"
 if ($LASTEXITCODE -ne 0) { throw 'La demostración local terminó con error.' }

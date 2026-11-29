@@ -33,7 +33,7 @@ Llegar con la sesión propia iniciada para el recorrido; no gastar tiempo creand
 5. **Implementación:** Java 21, Spring MVC, servicios, repositorios JDBC, consultas parametrizadas y PostgreSQL. Render aloja la aplicación; Neon conserva los datos; GitHub guarda versiones de código.
 6. **Seguridad:** BCrypt, sesión, CSRF, acceso al perfil propio, TLS y usuario de base limitado. No mostrar secretos como evidencia.
 7. **Pruebas y operación:** resultados Maven, `/vivo` frente a `/salud`, `X-Request-ID`, registro de tiempos/errores, respaldo y ensayo de recuperación aislado.
-8. **Límites:** sin pagos reales, chat, reservas, reseñas ni verificación de competencias. Selector de país y mejoras visuales son posteriores al cierre funcional.
+8. **Límites:** sin pagos reales, chat, reservas, reseñas ni verificación de competencias. El selector de país ya está disponible. Los registros nuevos en la web requieren confirmar el correo mediante un enlace de un solo uso que vence en 30 minutos; conviene llegar con esa cuenta ya confirmada.
 
 ## Si falla Internet o el alojamiento
 
@@ -51,7 +51,7 @@ La demo de lectura muestra ocho perfiles visibles de once ejemplos ficticios y p
 .\scripts\Iniciar-DemoExposicion.ps1 -ConCuenta -JavaHome 'C:\Program Files\Eclipse Adoptium\jdk-21.0.6.7-hotspot'
 ```
 
-Esta modalidad necesita **PostgreSQL 18 y PowerShell 7 instalados previamente**, pero no Internet durante el ensayo. Prepara una instancia local aislada y una base independiente llamada `ensename_exposicion`. En el ZIP, scripts y esquema están incluidos. La aplicación solo escucha en 127.0.0.1 y rechaza combinar `exposicion` con `produccion`.
+Esta modalidad necesita **PostgreSQL 18 y PowerShell 7 instalados previamente**, pero no Internet durante el ensayo. Prepara una instancia local aislada y una base independiente llamada `ensename_exposicion`. En el ZIP, scripts y esquema están incluidos. La aplicación solo escucha en 127.0.0.1 y rechaza combinar `exposicion` con `produccion`. El lanzador desactiva explícitamente el envío de correo para que este respaldo no dependa de Brevo ni de variables del equipo.
 
 Cuenta pública de ensayo, exclusivamente local: **`orientador@demo.invalid` / `Demostracion 2026!`**. Corresponde a Paula y empieza con una suscripción vencida. Puedes editar su perfil y activar el mes simulado para mostrar cómo aparece en el catálogo. Los cambios se conservan al reiniciar; no se restablecen ni se renuevan suscripciones automáticamente. En ambos modos WhatsApp permanece bloqueado, incluso por URL directa. Nunca usar estas credenciales en la página publicada.
 
