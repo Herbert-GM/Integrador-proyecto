@@ -9,7 +9,7 @@ import static pe.edu.utp.ensename.model.Especialidad.*;
 public final class EjemplosCatalogo {
     private EjemplosCatalogo() {}
     private static Orientador ejemplo(long id,String nombre,String descripcion,Especialidad... temas) {
-        return new Orientador(-id,nombre+" · ejemplo",descripcion,Set.of(temas),null,true,true,null);
+        return new Orientador(-id,nombre,descripcion,Set.of(temas),null,true,true,null);
     }
     public static List<Orientador> crear() {
         return List.of(
