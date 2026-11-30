@@ -13,7 +13,13 @@ public class CatalogoService {
     private final OrientadorRepository repository;
     private final Clock clock;
 
-    public CatalogoService(OrientadorRepository repository, Clock clock) {
+    private final boolean ejemplos;
+    public CatalogoService(OrientadorRepository repository, Clock clock) { this(repository, clock, false); }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CatalogoService(OrientadorRepository repository, Clock clock,
+        @org.springframework.beans.factory.annotation.Value("${ensename.catalogo.ejemplos:false}") boolean ejemplos) {
+        this.ejemplos=ejemplos;
         this.repository = repository;
         this.clock = clock;
     }
@@ -26,7 +32,8 @@ public class CatalogoService {
         String texto = normalizar(consulta == null ? "" : consulta);
         List<String> palabras = texto.isBlank() ? List.of() : List.of(texto.split("\\s+"));
         var ahora = clock.instant();
-        return repository.buscarTodos().stream().filter(p -> p.visibleEn(ahora))
+        return java.util.stream.Stream.concat(repository.buscarTodos().stream(),
+            ejemplos ? EjemplosCatalogo.crear().stream() : java.util.stream.Stream.empty()).filter(p -> p.visibleEn(ahora))
             .filter(p -> especialidad == null || p.especialidades().contains(especialidad))
             .filter(p -> {
                 String contenido = normalizar(p.nombre() + " " + p.descripcion() + " "
@@ -42,6 +49,6 @@ public class CatalogoService {
     }
 
     public Optional<Orientador> detalleVisible(long id) {
-        return repository.buscarPorId(id).filter(p -> p.visibleEn(clock.instant()));
+        return (id < 0 ? (ejemplos ? EjemplosCatalogo.crear().stream().filter(p -> p.id()==id).findFirst() : Optional.<Orientador>empty()) : repository.buscarPorId(id)).filter(p -> p.visibleEn(clock.instant()));
     }
 }

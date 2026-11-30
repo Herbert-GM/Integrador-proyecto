@@ -28,6 +28,7 @@ public class ContactoController {
     private Orientador visible(long id) {
         if(environment.acceptsProfiles(org.springframework.core.env.Profiles.of("exposicion")))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if(id < 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return catalogo.detalleVisible(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }

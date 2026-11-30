@@ -34,4 +34,12 @@ class ProduccionWebTests {
             .andExpect(header().string("X-Request-ID", org.hamcrest.Matchers.matchesPattern("[0-9a-f-]{36}")))
             .andExpect(header().string("Strict-Transport-Security", containsString("max-age=")));
     }
+    @Test void ejemplosPublicosNoPermitenContactoNiMuestranTelefonos() throws Exception {
+        mvc.perform(get("https://localhost/orientadores/-101").secure(true))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Contacto de demostración")))
+            .andExpect(content().string(not(containsString("Contactar por WhatsApp"))));
+        mvc.perform(get("https://localhost/orientadores/-101/contacto").secure(true)).andExpect(status().isNotFound());
+        mvc.perform(get("https://localhost/orientadores/-101/whatsapp").secure(true)).andExpect(status().isNotFound());
+    }
 }

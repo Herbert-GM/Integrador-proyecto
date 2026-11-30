@@ -9,10 +9,12 @@ public record Orientador(long id, String nombre, String descripcion, Set<Especia
         especialidades = especialidades == null ? Set.of() : Set.copyOf(especialidades);
     }
 
+    public boolean isEjemplo() { return id < 0; }
+
     public boolean visibleEn(Instant ahora) {
         return habilitado && publicar && nombre != null && !nombre.isBlank()
                 && descripcion != null && !descripcion.isBlank() && !especialidades.isEmpty()
-                && whatsapp != null && whatsapp.matches("[1-9][0-9]{7,14}")
-                && suscripcion != null && suscripcion.vigenteEn(ahora);
+                && (isEjemplo() || (whatsapp != null && whatsapp.matches("[1-9][0-9]{7,14}")
+                && suscripcion != null && suscripcion.vigenteEn(ahora)));
     }
 }

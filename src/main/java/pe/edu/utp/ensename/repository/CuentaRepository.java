@@ -46,7 +46,10 @@ public class CuentaRepository implements OrientadorRepository {
     private Set<Especialidad> categorias(long id) {
         Set<Especialidad> resultado=EnumSet.noneOf(Especialidad.class);
         var nombres=jdbc.queryForList("SELECT e.nombre FROM dbo.Especialidad e JOIN dbo.OrientadorEspecialidad oe ON e.especialidad_id=oe.especialidad_id WHERE oe.usuario_id=?",String.class,id);
-        for(String nombre:nombres){String s=nombre.toLowerCase(Locale.ROOT);if(s.contains("java")||s.contains("program")||s.contains("html")||s.contains("poo"))resultado.add(Especialidad.PROGRAMACION);else if(s.contains("sql")||s.contains("datos"))resultado.add(Especialidad.BASES_DE_DATOS);else if(s.contains("matem")||s.contains("álgebra")||s.contains("algebra")||s.contains("cálculo"))resultado.add(Especialidad.MATEMATICAS);}
+        for(String nombre:nombres){
+            var exacta=Arrays.stream(Especialidad.values()).filter(e->e.getNombre().equalsIgnoreCase(nombre)).findFirst();
+            if(exacta.isPresent()){resultado.add(exacta.get());continue;}
+            String s=nombre.toLowerCase(Locale.ROOT);if(s.contains("java")||s.contains("program")||s.contains("html")||s.contains("poo"))resultado.add(Especialidad.PROGRAMACION);else if(s.contains("sql")||s.contains("datos"))resultado.add(Especialidad.BASES_DE_DATOS);else if(s.contains("matem")||s.contains("álgebra")||s.contains("algebra")||s.contains("cálculo"))resultado.add(Especialidad.MATEMATICAS);}
         return resultado;
     }
     public List<Orientador> buscarTodos() {
