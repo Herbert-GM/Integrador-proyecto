@@ -1,5 +1,15 @@
 # Verificación de seguridad
 
+## Versión final: 2 de diciembre de 2026
+
+El contenido por semanas de este documento es histórico. La versión actual utiliza cuentas persistidas, BCrypt con coste 12, confirmación de correo en producción y los roles `ESTUDIANTE` y `ADMINISTRADOR`. Los nuevos registros son estudiantes; los administradores se asignan exclusivamente mediante una identidad propietaria de la base. El usuario SQL limitado de Render solo tiene SELECT sobre `dbo.administrador`.
+
+`SeguridadConfig` exige `ROLE_ADMINISTRADOR` en `/admin` y `/admin/**`. `AdministracionService` vuelve a comprobar en la base que el actor sigue habilitado y sigue siendo administrador; una sesión anterior no evita una revocación. La edición de perfil y la suscripción comprueban el propietario y su estado en cada operación. Deshabilitar un estudiante bloquea nuevos ingresos y operaciones privadas de sesiones abiertas y oculta su perfil; no borra datos. El panel no puede cambiar estados de administradores ni asignar roles. Las escrituras usan POST y CSRF; las vistas escapan texto y el listado no consulta ni expone hashes de contraseñas.
+
+Verificación realizada: **111 pruebas detectadas, 110 correctas, 1 omitida** (integración opcional SQL Server); se ejecutaron las pruebas PostgreSQL reales en la instancia aislada local. `AdministracionTests` y `PostgresAdministracionTests` cubren login real, permisos, registro sin autoasignación, CSRF, bloqueo de sesiones existentes, administradores protegidos, revocación, paginación y escape de texto. No es una certificación de seguridad ni una prueba de carga.
+
+## Antecedentes de implementación
+
 Fecha: 14 de noviembre de 2026. Alcance: aplicación local con perfil `demo`, catálogo, filtros, detalle y recursos estáticos. Este registro es evidencia técnica de desarrollo, no un informe académico nuevo.
 
 ## Correcciones aplicadas

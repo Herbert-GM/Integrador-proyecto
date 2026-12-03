@@ -1,5 +1,7 @@
 # Preparación de despliegue de ENSEÑA-ME
 
+> Documento histórico de la alternativa Azure/SQL Server. El despliegue vigente está en Render y Neon; seguir [la guía actual](render-neon.md). Esta alternativa requiere además `deploy/azure/006-administradores.sql` y permiso SELECT en dbo.Administrador para la identidad de ejecución.
+
 La aplicación se entrega como JAR ejecutable Java 21 para Azure App Service (Java SE) y Azure SQL Database. La preparación está implementada; aún no existe una cuenta de nube ni una aplicación pública. No se declara cerrada la semana 15 hasta publicar y comprobar el enlace HTTPS.
 
 ## Activación de la cuenta

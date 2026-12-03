@@ -18,6 +18,9 @@ if ($ConCuenta) {
     $variables.PGDATABASE='ensename_exposicion'
     $tabla=Invoke-PgMantenimiento (Join-Path $PgBin 'psql.exe') @('-w','-X','-tA','-v','ON_ERROR_STOP=1','-c',"SELECT to_regclass('dbo.usuario')") $variables
     if(-not $tabla){Invoke-PgMantenimiento (Join-Path $PgBin 'psql.exe') @('-w','-X','-v','ON_ERROR_STOP=1','-f',(Join-Path $proyecto 'deploy/postgres/001-esquema.sql')) $variables | Out-Null}
+    foreach($migracion in @('003-verificacion-correo.sql','005-especialidades.sql','006-administradores.sql')){
+        Invoke-PgMantenimiento (Join-Path $PgBin 'psql.exe') @('-w','-X','-v','ON_ERROR_STOP=1','-f',(Join-Path $proyecto "deploy/postgres/$migracion")) $variables | Out-Null
+    }
     $opciones=@('--spring.profiles.active=postgres,exposicion',"--ensename.exposicion.directorio=$(Join-Path $proyecto '.local/postgres-test')")
     Write-Output 'Cuenta de ensayo exclusivamente local: orientador@demo.invalid / Demostracion 2026!'
 }

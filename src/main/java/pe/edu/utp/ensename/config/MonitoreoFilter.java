@@ -23,7 +23,7 @@ public class MonitoreoFilter extends OncePerRequestFilter {
     private static final Logger LOG = LoggerFactory.getLogger(MonitoreoFilter.class);
     private static final Set<String> RUTAS = Set.of("/", "/catalogo", "/ingresar", "/registro",
             "/mi-perfil", "/suscripcion", "/suscripcion/activar", "/salir", "/vivo", "/salud", "/error",
-            "/confirmar-correo", "/registro/pendiente", "/registro/reenviar");
+            "/confirmar-correo", "/registro/pendiente", "/registro/reenviar", "/admin", "/admin/cuentas");
     private static final Set<String> METODOS = Set.of("GET", "POST", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS");
 
     @Override
@@ -57,6 +57,7 @@ public class MonitoreoFilter extends OncePerRequestFilter {
 
     private static String rutaSegura(String uri) {
         if (RUTAS.contains(uri)) return uri;
+        if (uri.matches("/admin/cuentas/[0-9]+/estado")) return "/admin/cuentas/{id}/estado";
         if (uri.matches("/orientadores/[0-9]+")) return "/orientadores/{id}";
         if (uri.matches("/orientadores/[0-9]+/contacto")) return "/orientadores/{id}/contacto";
         if (uri.matches("/orientadores/[0-9]+/whatsapp")) return "/orientadores/{id}/whatsapp";

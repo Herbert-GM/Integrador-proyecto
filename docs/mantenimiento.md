@@ -2,18 +2,32 @@
 
 Esta guía acompaña al código y cubre respaldos, prueba de recuperación, diagnóstico y publicación de correcciones. No sustituye un respaldo por el historial de Git: Git conserva código, no las cuentas de Neon.
 
+## Plan operativo de la versión final
+
+Responsable: el autor/mantenedor del repositorio, Herbert. El administrador de la aplicación gestiona estados de estudiantes; las migraciones, permisos de base y secretos siguen a cargo del mantenedor. Son tareas manuales, no automatizaciones ya configuradas.
+
+| Frecuencia o evento | Actividad | Evidencia y respuesta |
+| --- | --- | --- |
+| Antes de la exposición y después de publicar | Consultar `/vivo`, `/salud` y recorrer registro/confirmación, ingreso, perfil, catálogo y permisos del panel | Guardar resultado sin datos personales; ante error revisar Render Logs con X-Request-ID |
+| Antes de migraciones o cambios de datos | Crear y verificar snapshot reciente en Neon; revisar cuotas y vencimiento | Identificador, fecha y rama; si se alcanzó el límite, reemplazar una copia antigua solo con autorización y comprobar la nueva |
+| Semanal mientras esté en uso | Revisar errores 5xx, advertencias de lentitud/429, cuotas y vencimiento de copias | Priorizar pérdida de acceso o persistencia; diagnosticar código, configuración, correo o base antes de cambiar recursos |
+| Mensual y ante avisos de seguridad | Revisar actualizaciones de Java, Spring Boot y dependencias; probar antes de publicar | Commit independiente, `mvnw verify`, pruebas PostgreSQL local, despliegue manual y comprobaciones HTTPS; revertir código si falla |
+| Después de cambios de esquema y antes de una recuperación real | Ensayar restauración en destino aislado y comprobar siete tablas, relaciones y recorridos | No sobrescribir producción; solicitar autorización específica para cambiar conexión o recuperar datos reales |
+
+Ante una incidencia: registrar fecha, síntoma, ruta genérica y X-Request-ID; no copiar cuerpos, tokens ni credenciales. Si falla código, volver a una versión compatible con el esquema actual; si hay pérdida de datos, identificar primero la copia y los cambios posteriores que se perderían. Cerrar el incidente cuando salud y recorrido funcional se hayan comprobado. No se promete disponibilidad continua ni un tiempo de recuperación no medido.
+
 ## Respaldo previo a la exposición
 
-El 27 de noviembre de 2026 se creó y se verificó por listado un snapshot manual del proyecto de Neon existente:
+El 2 de diciembre de 2026 se reemplazó, con autorización del autor, el snapshot del 27 de noviembre porque Neon no admitía una segunda copia. Se creó un snapshot de producción antes de añadir administradores:
 
-- Nombre: `ensename-pre-final-20261127`.
-- Identificador: `snap-winter-block-bd9uwmyf`.
+- Nombre: `ensename-antes-roles-final-20261202`.
+- Identificador: `snap-shy-snow-bddd821t`.
 - Rama de origen: `production` (`br-solitary-union-bdmvi6ha`).
-- Vencimiento configurado: **6 de diciembre de 2026, 00:00, America/Lima**.
+- Vencimiento configurado: **9 de diciembre de 2026, 00:00, America/Lima**.
 
 La creación no modificó los registros ni cambió la conexión de Render. El snapshot permanece en el mismo proyecto; no se exportaron datos reales al equipo. No se ha realizado una restauración de este snapshot, por lo que no se afirma que su recuperación completa ya esté probada. La prueba de recuperación descrita abajo se hizo con datos ficticios y pg_dump.
 
-Antes de la exposición y de cambios de esquema, revisar disponibilidad y respaldos en Neon. Crear una copia reciente si hay nuevos registros; la copia del 27 no contiene cambios posteriores. No se configuró una tarea recurrente ni se cambió el plan del proveedor.
+Antes de la exposición y de cambios de esquema, revisar disponibilidad y respaldos en Neon. Esta copia es anterior a `006-administradores.sql`, `007-permisos-administradores.sql` y a la asignación del administrador: una recuperación de ella requiere revisar y aplicar esas migraciones antes de usar la versión final. No se configuró una tarea recurrente ni se cambió el plan del proveedor.
 
 ## Exportación cifrada opcional
 
@@ -35,9 +49,9 @@ El resultado queda en `.local/respaldos/*.dump.dpapi` más su SHA256. DPAPI `Cur
 .\scripts\Probar-Restauracion.ps1 -Respaldo 'RUTA_COMPLETA_AL_ARCHIVO.dump.dpapi' -BaseNueva ensename_restauracion_ensayo
 ```
 
-El modo local comprueba que el puerto 55432 de 127.0.0.1 corresponde al directorio aislado `.local/postgres-test`. La restauración no acepta un servidor externo y solo crea bases cuyo nombre comienza por `ensename_restauracion_`. Rechaza destinos existentes y huellas inválidas antes de crear una base. Nunca utiliza `--clean`, `DROP DATABASE` o sustitución de datos. Restaura en una sola transacción, sin propietarios/permisos del origen, y comprueba cinco tablas y conteos agregados. El destino se conserva para inspección; si falla, queda disponible para diagnóstico y no se borra automáticamente.
+El modo local comprueba que el puerto 55432 de 127.0.0.1 corresponde al directorio aislado `.local/postgres-test`. La restauración no acepta un servidor externo y solo crea bases cuyo nombre comienza por `ensename_restauracion_`. Rechaza destinos existentes y huellas inválidas antes de crear una base. Nunca utiliza `--clean`, `DROP DATABASE` o sustitución de datos. Restaura en una sola transacción, sin propietarios/permisos del origen, y comprueba las siete tablas de la versión final y conteos agregados. El destino se conserva para inspección; si falla, queda disponible para diagnóstico y no se borra automáticamente.
 
-Validación realizada con una base ficticia: se recuperaron **1 usuario, 1 orientador, 3 especialidades, 2 relaciones y 1 suscripción**. Se comprobó la continuación de la secuencia de usuarios. También se verificaron rechazo de destino existente y rechazo de huella inválida. No se usaron los datos del autor.
+Validación inicial con una base ficticia: se recuperaron **1 usuario, 1 orientador, 3 especialidades, 2 relaciones y 1 suscripción** y se comprobó la continuación de la secuencia de usuarios. También se verificaron rechazo de destino existente y rechazo de huella inválida. El 2 de diciembre se repitió exportación cifrada y restauración de la versión final: **siete tablas**, con conteos `135|135|10|41|31|0|0` (usuarios, orientadores, especialidades, relaciones, suscripciones, registros pendientes y administradores). Son datos ficticios de la instancia local; no se usaron cuentas de producción. Esta comprobación no equivale a restaurar el snapshot de Neon ni a probar la aplicación completa sobre el destino restaurado.
 
 ## Recuperación real
 

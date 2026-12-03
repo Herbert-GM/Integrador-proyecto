@@ -17,7 +17,7 @@ try {
     foreach($script in @('Iniciar-PostgresPruebas.ps1','Postgres-Mantenimiento.ps1')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination $destino}
     $esquema=Join-Path $destino 'deploy/postgres'
     New-Item -ItemType Directory -Path $esquema -Force | Out-Null
-    Copy-Item -LiteralPath 'deploy/postgres/001-esquema.sql' -Destination $esquema
+    Get-ChildItem -LiteralPath 'deploy/postgres' -Filter '*.sql' | Copy-Item -Destination $esquema
     Copy-Item -LiteralPath 'docs/exposicion.md' -Destination (Join-Path $destino 'LEEME.md')
     $archivos = Get-ChildItem -LiteralPath $destino -File -Recurse | ForEach-Object {
         [pscustomobject]@{ archivo=[IO.Path]::GetRelativePath($destino,$_.FullName); sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }

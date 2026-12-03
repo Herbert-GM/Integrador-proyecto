@@ -10,12 +10,12 @@ try {
     New-Item -ItemType Directory -Force -Path $destino | Out-Null
     Copy-Item -LiteralPath 'target\ensename-0.1.0-SNAPSHOT.jar' -Destination (Join-Path $destino 'app.jar') -Force
     if ($Motor -eq 'postgres') {
-        Copy-Item -LiteralPath 'deploy\postgres\001-esquema.sql' -Destination $destino -Force
-        Copy-Item -LiteralPath 'deploy\postgres\002-permisos.sql' -Destination $destino -Force
+        Get-ChildItem -LiteralPath 'deploy\postgres' -Filter '*.sql' | Copy-Item -Destination $destino -Force
         Copy-Item -LiteralPath 'deploy\postgres\configuracion.env.example' -Destination $destino -Force
         Copy-Item -LiteralPath 'docs\render-neon.md' -Destination $destino -Force
     } else {
         Copy-Item -LiteralPath 'deploy\azure\001-esquema.sql' -Destination $destino -Force
+        Copy-Item -LiteralPath 'deploy\azure\006-administradores.sql' -Destination $destino -Force
         Copy-Item -LiteralPath 'scripts\especialidades.sql' -Destination (Join-Path $destino '002-especialidades.sql') -Force
         Copy-Item -LiteralPath 'deploy\azure\configuracion.env.example' -Destination $destino -Force
         Copy-Item -LiteralPath 'docs\despliegue.md' -Destination $destino -Force

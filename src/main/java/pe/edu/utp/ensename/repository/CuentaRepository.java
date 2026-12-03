@@ -23,9 +23,19 @@ public class CuentaRepository implements OrientadorRepository {
             : "SELECT usuario_id FROM dbo.Orientador WITH (UPDLOCK,HOLDLOCK) WHERE usuario_id=?";
         jdbc.queryForObject(sql, Long.class, id);
     }
-    public record Cuenta(long id,String nombre,String correo,String hash,boolean habilitado) {}
+    public record Cuenta(long id,String nombre,String correo,String hash,boolean habilitado,boolean administrador) {}
     public Optional<Cuenta> cuenta(String correo) {
-        return jdbc.query("SELECT usuario_id,nombre,correo,password_hash,habilitado FROM dbo.Usuario WHERE correo=?",(r,n)->new Cuenta(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),r.getBoolean(5)),correo).stream().findFirst();
+        return jdbc.query("SELECT u.usuario_id,u.nombre,u.correo,u.password_hash,u.habilitado,CASE WHEN a.usuario_id IS NULL THEN 0 ELSE 1 END FROM dbo.Usuario u LEFT JOIN dbo.Administrador a ON a.usuario_id=u.usuario_id WHERE u.correo=?",(r,n)->new Cuenta(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),r.getBoolean(5),r.getBoolean(6)),correo).stream().findFirst();
+    }
+    public record ResumenCuenta(long id,String nombre,String correo,boolean habilitado,boolean administrador) {}
+    public long totalCuentas() { return jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Usuario",Long.class); }
+    public List<ResumenCuenta> listarCuentas(int pagina,int limite) {
+        return jdbc.query("SELECT u.usuario_id,u.nombre,u.correo,u.habilitado,CASE WHEN a.usuario_id IS NULL THEN 0 ELSE 1 END FROM dbo.Usuario u LEFT JOIN dbo.Administrador a ON a.usuario_id=u.usuario_id ORDER BY u.usuario_id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+            (r,n)->new ResumenCuenta(r.getLong(1),r.getString(2),r.getString(3),r.getBoolean(4),r.getBoolean(5)),pagina*limite,limite);
+    }
+    public boolean cambiarHabilitado(long id,boolean habilitado) {
+        // La aplicación no tiene permiso de escritura en Administrador.
+        return jdbc.update("UPDATE dbo.Usuario SET habilitado=? WHERE usuario_id=? AND NOT EXISTS (SELECT 1 FROM dbo.Administrador a WHERE a.usuario_id=?)",habilitado,id,id)==1;
     }
     @Transactional
     public void registrar(String nombre,String correo,String hash) {

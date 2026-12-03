@@ -52,6 +52,8 @@ $env:RUN_SQLSERVER_TESTS='true'
 
 ## Despliegue en Render y Neon
 
+Versión final: roles `ESTUDIANTE` y `ADMINISTRADOR`. Los administradores acceden al panel privado `/admin/cuentas` para consultar cuentas y habilitar/deshabilitar estudiantes sin borrar sus datos. El registro público siempre crea estudiantes. Antes de publicar esta versión en una base existente, aplicar `deploy/postgres/006-administradores.sql` y `007-permisos-administradores.sql` como propietario; asignar por separado el administrador autorizado y volver a ingresar. Ver [seguridad](docs/seguridad.md) y [plan de mantenimiento](docs/mantenimiento.md).
+
 Tras el rechazo de la oferta de Azure, el autor autorizó PostgreSQL. La guía vigente es [Render y Neon](docs/render-neon.md). `render.yaml` configura el servicio gratuito y `Dockerfile` compila/prueba en Linux con Java 21. El dominio público ya está activo.
 
 Configurar `postgres,produccion` con DB_URL, DB_USERNAME y DB_PASSWORD en Render. La URL PostgreSQL exige `sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`. No copiar las credenciales a Git. El esquema nuevo está en `deploy/postgres/001-esquema.sql`; no se migraron cuentas ni datos personales de SQL Server.

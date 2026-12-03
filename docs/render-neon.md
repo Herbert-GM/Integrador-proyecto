@@ -9,15 +9,19 @@ El rol `ensename_app` creado inicialmente desde la consola no se utiliza en Rend
 ## Preparar Neon
 
 1. Crear una cuenta en [Neon](https://console.neon.tech/) y seleccionar el plan Free. Elegir una región cercana a la que se utilizará en Render.
-2. Crear un proyecto y una base llamada `ensename`. Conectarse a esa base en el editor SQL de Neon con su propietario.
-3. Ejecutar `deploy/postgres/001-esquema.sql`. El script crea las cinco tablas, restricciones, índices y tres especialidades en una base nueva. No borra tablas; si el esquema ya existe, la transacción falla y se revierte.
-4. Crear el rol de aplicación `ensename_app` con LOGIN y una contraseña segura mediante SQL, conservando el secreto únicamente en Neon y Render. No otorgarle el rol neon_superuser ni hacerlo propietario de las tablas. Una cuenta creada desde la consola puede tener privilegios adicionales; comprobarlos antes de usarla.
-5. Ejecutar `deploy/postgres/002-permisos.sql` como propietario. Concede uso del esquema y las secuencias y únicamente los permisos de lectura/escritura que necesita ENSEÑA-ME.
+2. Crear el proyecto y elegir la base; el despliegue existente utiliza `neondb`. Conectarse a ella en el editor SQL con su propietario. Los ejemplos de conexión deben usar el nombre real elegido.
+3. Solo en una base nueva, ejecutar `deploy/postgres/001-esquema.sql`. Después ejecutar `003-verificacion-correo.sql`, `005-especialidades.sql` y `006-administradores.sql`. La versión final tiene siete tablas y diez especialidades. En una base existente aplicar únicamente las migraciones pendientes; no repetir 001.
+4. Crear el rol de aplicación `ensename_runtime` con LOGIN y una contraseña segura mediante SQL, conservando el secreto únicamente en Neon y Render. No otorgarle el rol neon_superuser ni hacerlo propietario de las tablas. Una cuenta creada desde la consola puede tener privilegios adicionales; comprobarlos antes de usarla.
+5. Ejecutar `002-permisos.sql`, `004-permisos-correo.sql` y `007-permisos-administradores.sql` como propietario. La aplicación solo tiene SELECT sobre `dbo.administrador`: el registro y el panel no pueden asignar roles. Los archivos están en `deploy/postgres`.
 6. En Connect, obtener el servidor con pooling y el nombre de base. Usar esos datos para construir la URL JDBC del ejemplo. No copiar el prefijo `postgresql://usuario:clave@...` directamente a DB_URL: el usuario y la contraseña se configuran por separado.
 
 El esquema conserva el nombre `dbo` para compartir consultas entre PostgreSQL y SQL Server; es un esquema normal de PostgreSQL, no una dependencia de Microsoft. Las cuentas nuevas usan correo normalizado y un índice único sin distinguir mayúsculas. Las fechas usan timestamptz y la restricción mensual se evalúa en America/Lima, incluyendo finales de mes.
 
 ## Configurar Render
+
+Para asignar el primer administrador, usar el editor SQL como propietario, identificar el usuario confirmado y añadir su `usuario_id` a `dbo.administrador`. No crear contraseñas nuevas ni exponer hashes. La aplicación no permite cambiar roles desde formularios. Después de una asignación, cerrar sesión y volver a ingresar para cargar los permisos. El administrador conserva la gestión de su perfil y puede consultar cuentas y cambiar el estado de estudiantes en `/admin/cuentas`; no puede deshabilitar administradores.
+
+Para correo real, preparar `003` y `004`, verificar el remitente de Brevo y configurar privadamente `EMAIL_VERIFICACION=true`, `EMAIL_PUBLIC_URL` con la URL HTTPS pública, `EMAIL_FROM` y `BREVO_API_KEY`. No sustituir claves ya configuradas al desplegar. En local, el correo está desactivado por defecto; no usar cuentas ficticias para probar envíos reales.
 
 1. Crear una cuenta en [Render](https://dashboard.render.com/) y conectar el repositorio `Herbert-GM/Integrador-proyecto`.
 2. Elegir New → Blueprint y seleccionar el repositorio con `render.yaml`, o crear un Web Service con runtime Docker y Dockerfile en la raíz. Confirmar el plan Free antes de crear el servicio.
@@ -35,6 +39,8 @@ La aplicación exige conexión TLS con certificado y hostname verificados en pro
 
 ## Comprobar el despliegue
 
+La publicación actual es manual: verificar las pruebas, hacer commit y push a `main`, abrir Render → servicio ENSEÑA-ME → Manual Deploy → Deploy latest commit. Esperar estado Live y comprobar que el commit coincide con GitHub. Un push por sí solo no demuestra que la versión ya esté publicada.
+
 - `/vivo` verifica que el proceso responde sin consultar PostgreSQL; se utiliza para las comprobaciones automáticas de Render.
 - `/salud` comprueba la conexión con PostgreSQL. Consultarlo manualmente tras publicar, evitando sondeos constantes que mantengan Neon activo.
 - Registrar una cuenta de prueba propia, ingresar, completar el perfil, activar la suscripción simulada y habilitar publicación.
@@ -42,6 +48,7 @@ La aplicación exige conexión TLS con certificado y hostname verificados en pro
 - Ocultar el perfil y comprobar que sus rutas de detalle y contacto devuelven 404.
 - Cerrar sesión y verificar que las pantallas privadas requieren ingreso.
 - Reiniciar o volver a desplegar y verificar que los datos se mantienen en Neon.
+- Ingresar con una cuenta administradora y verificar `/admin/cuentas`. Con una cuenta estudiante la misma ruta debe responder 403; sin sesión debe solicitar ingreso. Probar cambios de estado únicamente sobre una cuenta de ensayo autorizada.
 - Verificar HTTPS y cookies Secure, HttpOnly y SameSite. Comprobar que el proxy de Render trata correctamente las cabeceras reenviadas antes de confiar en la IP de cliente para los límites de acceso.
 
 ## Pruebas locales reproducibles

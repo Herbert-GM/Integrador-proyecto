@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Administración · ENSEÑA-ME</title><link rel="stylesheet" href="/css/estilos.css"></head>
+<body>
+<header><a class="marca" href="/">ENSEÑA-ME</a><nav th:replace="~{fragmentos/navegacion :: principal}"></nav></header>
+<main class="administracion">
+  <section class="hero"><div><p class="etiqueta">ADMINISTRACIÓN</p><h1>Una comunidad en buenas manos.</h1><p class="intro">Consulta las cuentas registradas y gestiona su acceso a ENSEÑA-ME.</p></div></section>
+  <p class="nota" role="status" th:if="${param.actualizado}">El estado de la cuenta se actualizó.</p>
+  <section class="panel-admin" aria-labelledby="titulo-cuentas">
+    <h2 id="titulo-cuentas">Cuentas registradas <span class="contador" th:text="'(' + ${resultado.total} + ')'"></span></h2>
+    <p>Al deshabilitar una cuenta, se bloquean su ingreso y las operaciones privadas de sus sesiones abiertas; su perfil deja de aparecer en el catálogo. Sus datos se conservan.</p>
+    <p class="contador">Las cuentas administradoras están protegidas. Los perfiles de demostración no son cuentas registradas.</p>
+    <div class="tabla-admin"><table><caption class="solo-lectores">Cuentas, roles y estado de acceso</caption>
+      <thead><tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
+      <tbody><tr th:each="c : ${resultado.cuentas}">
+        <td th:text="${c.nombre}"></td><td th:text="${c.correo}"></td>
+        <td><span class="temas" th:text="${c.administrador ? 'Administrador' : 'Estudiante'}"></span></td>
+        <td><span class="estado-cuenta" th:classappend="${c.habilitado ? 'habilitada' : 'deshabilitada'}" th:text="${c.habilitado ? 'Habilitada' : 'Deshabilitada'}"></span></td>
+        <td><span th:if="${c.administrador}" class="contador">Cuenta protegida</span>
+          <form th:unless="${c.administrador}" th:action="@{/admin/cuentas/{id}/estado(id=${c.id})}" method="post">
+            <input type="hidden" name="habilitado" th:value="${!c.habilitado}">
+            <button th:classappend="${c.habilitado ? 'boton-alerta' : ''}" th:text="${c.habilitado ? 'Deshabilitar' : 'Habilitar'}" th:attr="aria-label=${(c.habilitado ? 'Deshabilitar a ' : 'Habilitar a ') + c.nombre}"></button>
+          </form>
+        </td>
+      </tr><tr th:if="${#lists.isEmpty(resultado.cuentas)}"><td colspan="5">No hay cuentas en esta página.</td></tr></tbody>
+    </table></div>
+    <nav class="paginacion" aria-label="Páginas de cuentas">
+      <a th:if="${resultado.numero > 0}" th:href="@{/admin/cuentas(pagina=${resultado.numero - 1})}">Anterior</a>
+      <span th:text="'Página ' + ${resultado.numero + 1}"></span>
+      <a th:if="${resultado.siguiente}" th:href="@{/admin/cuentas(pagina=${resultado.numero + 1})}">Siguiente</a>
+    </nav>
+  </section>
+  <form th:action="@{/salir}" method="post"><button>Cerrar sesión</button></form>
+</main><footer>ENSEÑA-ME · Orientación entre estudiantes</footer>
+</body></html>

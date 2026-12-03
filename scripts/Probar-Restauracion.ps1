@@ -26,9 +26,9 @@ try {
     $variables.PGDATABASE = $BaseNueva
     Invoke-PgMantenimiento (Join-Path $PgBin 'pg_restore.exe') @('-w','--single-transaction','--exit-on-error','--no-owner','--no-privileges','--dbname',$BaseNueva,$temporal) $variables | Out-Null
     $tablas = Invoke-PgMantenimiento (Join-Path $PgBin 'psql.exe') @('-w','-X','-tA','-v','ON_ERROR_STOP=1','-c',"SELECT count(*) FROM information_schema.tables WHERE table_schema='dbo' AND table_type='BASE TABLE'") $variables
-    if ($tablas -ne '5') { throw 'La restauración no contiene las cinco tablas esperadas. Conservar destino para diagnóstico.' }
-    $conteos = Invoke-PgMantenimiento (Join-Path $PgBin 'psql.exe') @('-w','-X','-tA','-v','ON_ERROR_STOP=1','-c','SELECT (SELECT count(*) FROM dbo.usuario), (SELECT count(*) FROM dbo.orientador), (SELECT count(*) FROM dbo.especialidad), (SELECT count(*) FROM dbo.orientadorespecialidad), (SELECT count(*) FROM dbo.suscripcion)') $variables
-    Write-Output "Restauración aislada correcta: $BaseNueva; cinco tablas. Conteos (usuario|orientador|especialidad|relación|suscripción): $conteos"
+    if ($tablas -ne '7') { throw 'La restauración no contiene las siete tablas de la versión final. Conservar destino para diagnóstico; un respaldo antiguo puede requerir migraciones.' }
+    $conteos = Invoke-PgMantenimiento (Join-Path $PgBin 'psql.exe') @('-w','-X','-tA','-v','ON_ERROR_STOP=1','-c','SELECT (SELECT count(*) FROM dbo.usuario), (SELECT count(*) FROM dbo.orientador), (SELECT count(*) FROM dbo.especialidad), (SELECT count(*) FROM dbo.orientadorespecialidad), (SELECT count(*) FROM dbo.suscripcion), (SELECT count(*) FROM dbo.registropendiente), (SELECT count(*) FROM dbo.administrador)') $variables
+    Write-Output "Restauración aislada correcta: $BaseNueva; siete tablas. Conteos (usuario|orientador|especialidad|relación|suscripción|registro pendiente|administrador): $conteos"
     Write-Output 'No se modificó la base publicada ni se reemplazó una base local existente.'
 } finally {
     if ($null -ne $datos) { [Array]::Clear($datos, 0, $datos.Length) }

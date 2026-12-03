@@ -29,4 +29,8 @@ if (-not $tabla.Trim()) {
     & $psql -h 127.0.0.1 -p 55432 -U ensename_test -d ensename -v ON_ERROR_STOP=1 -f (Join-Path $proyecto 'deploy\postgres\001-esquema.sql')
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el esquema de pruebas.' }
 }
+foreach ($migracion in @('003-verificacion-correo.sql','005-especialidades.sql','006-administradores.sql')) {
+    & $psql -h 127.0.0.1 -p 55432 -U ensename_test -d ensename -v ON_ERROR_STOP=1 -f (Join-Path $proyecto "deploy\postgres\$migracion") | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo aplicar $migracion en la base aislada." }
+}
 Write-Output 'PostgreSQL de pruebas disponible en 127.0.0.1:55432. Solo para desarrollo local, nunca para producción.'

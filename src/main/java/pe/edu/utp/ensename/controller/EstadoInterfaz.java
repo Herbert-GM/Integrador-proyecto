@@ -13,4 +13,8 @@ public class EstadoInterfaz {
       && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
  }
  @ModelAttribute("paginaActual") public String pagina(jakarta.servlet.http.HttpServletRequest request){return request.getRequestURI();}
+ @ModelAttribute("esAdministrador") public boolean administrador(java.security.Principal principal){
+  return principal instanceof org.springframework.security.core.Authentication auth && sesion(principal)
+      && auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMINISTRADOR"));
+ }
 }
