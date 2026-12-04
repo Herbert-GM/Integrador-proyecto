@@ -6,6 +6,11 @@ Aplicación web de orientación académica entre estudiantes. Permite encontrar 
 
 Proyecto individual del curso Integrador I: Sistemas - Software, de la Universidad Tecnológica del Perú.
 
+## Documentos del proyecto
+
+- [Documento técnico final (PDF)](docs/entrega-final/ENSENA-ME_Documento_Tecnico_Final.pdf)
+- [Presentación final (PDF)](docs/entrega-final/ENSENA-ME_Exposicion_Final_Rubrica.pdf)
+
 ## Funciones
 
 - Buscar orientadores por especialidad, nombre o tema.
