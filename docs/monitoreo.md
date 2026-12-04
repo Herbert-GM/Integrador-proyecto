@@ -1,47 +1,72 @@
-# Monitoreo — semana 16
+# Monitoreo y diagnóstico
 
-La semana 16 del sílabo corresponde al monitoreo del sistema y a la revisión del avance. Esta entrega añade observación operativa al proyecto publicado; no genera otro informe académico ni asigna por sí sola un porcentaje de cumplimiento.
+El monitoreo permite distinguir un problema del proceso, de la conexión con PostgreSQL o de una operación de la aplicación. Las comprobaciones de disponibilidad se complementan con los logs de Render.
 
-## Qué se observa
+## Disponibilidad
 
-- Render utiliza `/vivo`: comprueba que el servidor responde, sin despertar PostgreSQL con consultas periódicas.
-- `/salud` devuelve HTTP 200 y `estado=disponible` al conectar con la base, o HTTP 503 y un estado genérico cuando falla. Consultarlo puntualmente después de desplegar o al investigar un problema.
-- En producción, cada petición síncrona recibe `X-Request-ID`, generado por el servidor. Permite localizar el registro correspondiente en Render Logs.
-- El registro `peticion` contiene identificador, método, ruta normalizada, estado HTTP y duración en milisegundos. No incluye correos, teléfonos, identificadores de perfiles, cuerpos, consultas, cookies, credenciales ni cabeceras del cliente.
-- HTTP 5xx se registra como ERROR; HTTP 429 y respuestas desde 1000 ms como WARN; el resto como INFO. Los sondeos `/vivo` y archivos estáticos correctos se omiten salvo lentitud. Los fallos nunca se omiten.
+| Ruta | Qué comprueba | Respuesta |
+| --- | --- | --- |
+| `/vivo` | Que el proceso atienda solicitudes, sin consultar PostgreSQL. | HTTP 200 y `{"estado":"disponible"}`. |
+| `/salud` | Una consulta `SELECT 1` a la base cuando se utiliza un perfil con persistencia. | HTTP 200 si funciona o HTTP 503 con un estado genérico si falla. |
 
-No se añade un panel público de administración, un servicio de pago ni un sondeo externo permanente. El filtro mide el procesamiento del servidor; no mide red, carga de imágenes en el navegador ni tiempo de suspensión de Render. Está diseñado para los controladores síncronos actuales.
+Render utiliza `/vivo` como comprobación de salud. `/salud` se consulta después de publicar o al investigar un fallo de conexión. En el modo `demo`, sin base configurada, no representa una prueba de PostgreSQL.
 
-## Comprobación manual
+### Comprobación desde PowerShell
 
-Desde la raíz del repositorio, con PowerShell:
+Ejecutar desde la raíz del repositorio:
 
 ```powershell
 .\scripts\Comprobar-Monitoreo.ps1
 .\scripts\Comprobar-Monitoreo.ps1 -IncluirBaseDeDatos -Guardar
 ```
 
-Cada ejecución realiza una consulta por ruta seleccionada. No se repite en un bucle. Comprueba también el JSON para no confundir la pantalla de arranque de Render (HTTP 200) con una respuesta de la aplicación. Devuelve código de salida 0 si todas pasan y 1 si alguna falla. `-Guardar` añade evidencia sin datos personales a `target/monitoreo/comprobaciones.jsonl`, fuera de Git.
+El script realiza una solicitud por ruta y comprueba el código HTTP y el contenido JSON. Así evita confundir una página de arranque del alojamiento con una respuesta de la aplicación. Devuelve código de salida `0` cuando todas las comprobaciones pasan y `1` si alguna falla.
 
-La primera visita después de inactividad puede tardar más en Render Free. Una medición lenta durante el arranque no demuestra que las consultas normales sean lentas. Esperar a que termine el arranque y repetir manualmente una sola vez si es necesario. No configurar servicios que mantengan artificialmente activos Render o Neon.
+La opción `-Guardar` añade el resultado a `target/monitoreo/comprobaciones.jsonl`, excluido de Git. Cada resultado contiene fecha UTC, ruta, estado HTTP, disponibilidad, duración total e identificador de petición cuando está disponible. El destino se puede cambiar con `-BaseUrl` y el tiempo de espera con `-TimeoutSegundos`.
 
-## Diagnóstico y respuesta
+## Registro de peticiones
 
-| Señal | Revisión | Acción |
+En el perfil `produccion`, `MonitoreoFilter` genera un UUID por petición y lo devuelve en la cabecera `X-Request-ID`. El mismo valor permite localizar la operación en Render Logs.
+
+El formato del registro es:
+
+```text
+peticion id=<uuid> metodo=<metodo> ruta=<ruta-normalizada> estado=<http> duracion_ms=<tiempo>
+```
+
+Las rutas con identificadores se normalizan, por ejemplo `/admin/cuentas/{id}/estado`. El registro de peticiones no incorpora correos, teléfonos, cuerpos de formularios, consultas de URL, cookies, tokens ni credenciales.
+
+| Nivel | Condición |
+| --- | --- |
+| `ERROR` | HTTP 5xx o excepción durante el procesamiento. |
+| `WARN` | HTTP 429 o procesamiento de al menos 1000 ms, sin un error 5xx. |
+| `INFO` | Resto de peticiones registradas. |
+
+Las comprobaciones `/vivo` y los recursos estáticos correctos se omiten salvo lentitud. Sus fallos sí se registran. El filtro mide el procesamiento de solicitudes síncronas en el servidor. La duración del script incluye también la espera de red y de arranque del servicio.
+
+## Diagnóstico
+
+| Síntoma | Qué revisar | Acción |
 | --- | --- | --- |
-| `/vivo` no responde o devuelve HTML | Render: servicio, eventos y último despliegue | Distinguir suspensión, arranque o caída; revisar logs antes de reiniciar |
-| `/vivo` pasa y `/salud` falla | Render Logs y Neon: estado/cuotas/conexión | Revisar secretos en el panel privado y TLS; no imprimir valores ni desactivar certificados |
-| HTTP 5xx | Buscar `peticion` por `X-Request-ID` y momento | Reproducir, corregir en local, ejecutar pruebas y publicar un commit |
-| HTTP 429 | Ruta y frecuencia de intentos | Esperar la ventana del límite; no quitar la protección para resolver el aviso |
-| WARN por duración | Comparar visitas normales posteriores al arranque | Investigar solo si se repite; separar procesamiento del servidor de latencia percibida |
-| Perfil ausente | Perfil completo, publicación voluntaria y vigencia | Aplicar las reglas del producto; no modificar la base para saltarlas |
+| `/vivo` no responde o devuelve HTML | Estado del servicio, eventos y último despliegue en Render. | Distinguir arranque y suspensión de un fallo. Revisar logs antes de reiniciar. |
+| `/vivo` funciona y `/salud` falla | Estado de Neon, conexión, cuotas y variables privadas. | Comprobar configuración y TLS sin desactivar la validación del certificado. |
+| HTTP 5xx | Momento del fallo y registro asociado al `X-Request-ID`. | Reproducir el caso, corregirlo y probarlo antes de publicar. |
+| HTTP 429 | Ruta y frecuencia de solicitudes. | Respetar la ventana indicada en `Retry-After`. |
+| Lentitud repetida | Duraciones de visitas posteriores al arranque. | Separar demora de reactivación, red y procesamiento. Investigar si persiste. |
+| Perfil ausente del catálogo | Cuenta habilitada, datos completos, publicación y suscripción. | Comprobar las reglas de visibilidad. |
+| Correo de confirmación no recibido | Estado del envío, remitente y configuración de Brevo. | Revisar el servicio y utilizar el reenvío cuando corresponda. |
 
-Si una actualización falla, Render conserva la versión anterior hasta que la nueva supere sus comprobaciones. Para un problema funcional en una versión ya activa, identificar el último commit válido y acordar su redepliegue. No restaurar ni borrar la base como primera medida.
+Después de una corrección, comprobar las rutas de salud y repetir la operación afectada. Para fallos del código puede desplegarse un commit anterior compatible con el esquema. La [guía de recuperación](mantenimiento.md) cubre los incidentes que requieren restaurar datos.
 
-## Validación y pendientes
+## Uso operativo
 
-En el recorrido de producción del 25 de noviembre se verificaron registro del autor, guardado del perfil, activación mensual simulada, repetición sin extensión de vigencia, publicación en catálogo, detalle y pantalla previa a WhatsApp. No se enviaron mensajes. No se ocultó el perfil del autor ni se alteró su fecha de vencimiento para probar casos destructivos; esas reglas permanecen cubiertas por pruebas aisladas.
+Realizar las consultas de salud puntualmente después de publicar o al diagnosticar un incidente. La primera solicitud tras inactividad puede tardar mientras se reactiva el servicio. Esperar a que termine ese arranque antes de comparar tiempos habituales.
 
-Pendiente operativo: el rol inicial `ensename_app` de consola sigue sin utilizarse y requiere limpieza desde la administración de Neon. La aplicación usa `ensename_runtime`, sin membresía administrativa. El selector de país está implementado; el entorno de ejemplos se describe en la guía de exposición.
+Los logs se consultan desde la cuenta de administración de Render. No existe un visor público de logs ni un sondeo externo periódico configurado en el proyecto.
 
-Referencias: [comprobaciones de salud de Render](https://render.com/docs/health-checks) y [OncePerRequestFilter de Spring](https://docs.spring.io/spring-framework/docs/6.2.x/javadoc-api/org/springframework/web/filter/OncePerRequestFilter.html).
+## Código y pruebas
+
+- [SaludController](../src/main/java/pe/edu/utp/ensename/controller/SaludController.java): respuestas de disponibilidad.
+- [MonitoreoFilter](../src/main/java/pe/edu/utp/ensename/config/MonitoreoFilter.java): identificador y registro de peticiones.
+- [Comprobar-Monitoreo.ps1](../scripts/Comprobar-Monitoreo.ps1): consulta manual y guardado de resultados.
+- [MonitoreoTests](../src/test/java/pe/edu/utp/ensename/MonitoreoTests.java): niveles, normalización de rutas y exclusión de datos sensibles.

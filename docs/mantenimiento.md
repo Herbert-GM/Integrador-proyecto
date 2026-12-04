@@ -1,72 +1,79 @@
-# Mantenimiento y recuperación — semana 17
+# Plan de mantenimiento y recuperación
 
-Esta guía acompaña al código y cubre respaldos, prueba de recuperación, diagnóstico y publicación de correcciones. No sustituye un respaldo por el historial de Git: Git conserva código, no las cuentas de Neon.
+El mantenimiento de ENSEÑA-ME comprende respaldos de PostgreSQL, revisión de errores, actualización de dependencias y recuperación del servicio. Git conserva versiones del código; los datos requieren copias de la base.
 
-## Plan operativo de la versión final
+**Responsable:** Herbert Alain Gadea Mendoza. La cuenta administradora de la aplicación gestiona estados de estudiantes. El mantenedor prepara las publicaciones, migraciones y cambios de configuración del alojamiento.
 
-Responsable: el autor/mantenedor del repositorio, Herbert. El administrador de la aplicación gestiona estados de estudiantes; las migraciones, permisos de base y secretos siguen a cargo del mantenedor. Son tareas manuales, no automatizaciones ya configuradas.
+## Actividades programadas
 
-| Frecuencia o evento | Actividad | Evidencia y respuesta |
+| Frecuencia o evento | Actividad | Comprobación |
 | --- | --- | --- |
-| Antes de la exposición y después de publicar | Consultar `/vivo`, `/salud` y recorrer registro/confirmación, ingreso, perfil, catálogo y permisos del panel | Guardar resultado sin datos personales; ante error revisar Render Logs con X-Request-ID |
-| Antes de migraciones o cambios de datos | Crear y verificar snapshot reciente en Neon; revisar cuotas y vencimiento | Identificador, fecha y rama; si se alcanzó el límite, reemplazar una copia antigua solo con autorización y comprobar la nueva |
-| Semanal mientras esté en uso | Revisar errores 5xx, advertencias de lentitud/429, cuotas y vencimiento de copias | Priorizar pérdida de acceso o persistencia; diagnosticar código, configuración, correo o base antes de cambiar recursos |
-| Mensual y ante avisos de seguridad | Revisar actualizaciones de Java, Spring Boot y dependencias; probar antes de publicar | Commit independiente, `mvnw verify`, pruebas PostgreSQL local, despliegue manual y comprobaciones HTTPS; revertir código si falla |
-| Después de cambios de esquema y antes de una recuperación real | Ensayar restauración en destino aislado y comprobar siete tablas, relaciones y recorridos | No sobrescribir producción; solicitar autorización específica para cambiar conexión o recuperar datos reales |
+| Después de publicar | Consultar `/vivo` y `/salud` y recorrer las funciones afectadas. | Versión desplegada, respuesta de la base y resultado funcional. |
+| Antes de cambios de esquema o datos | Preparar un respaldo y revisar su retención. | Fecha, base de origen, disponibilidad y compatibilidad con las migraciones. |
+| Semanal mientras esté en uso | Revisar logs, errores 5xx, respuestas 429, lentitud y cuotas. | Incidentes identificados y correcciones priorizadas. |
+| Mensual y ante avisos de seguridad | Revisar Java, Spring Boot y las dependencias. | Actualización probada antes de publicarse. |
+| Después de cambios de esquema | Ensayar la recuperación en un destino aislado. | Tablas, relaciones, secuencias y recorridos de la aplicación. |
 
-Ante una incidencia: registrar fecha, síntoma, ruta genérica y X-Request-ID; no copiar cuerpos, tokens ni credenciales. Si falla código, volver a una versión compatible con el esquema actual; si hay pérdida de datos, identificar primero la copia y los cambios posteriores que se perderían. Cerrar el incidente cuando salud y recorrido funcional se hayan comprobado. No se promete disponibilidad continua ni un tiempo de recuperación no medido.
+Estas actividades son manuales. No hay una tarea recurrente de respaldo ni un tiempo de recuperación garantizado configurados en el proyecto.
 
-## Respaldo previo a la exposición
+## Respaldos
 
-El 2 de diciembre de 2026 se reemplazó, con autorización del autor, el snapshot del 27 de noviembre porque Neon no admitía una segunda copia. Se creó un snapshot de producción antes de añadir administradores:
+### Snapshot en Neon
 
-- Nombre: `ensename-antes-roles-final-20261202`.
-- Identificador: `snap-shy-snow-bddd821t`.
-- Rama de origen: `production` (`br-solitary-union-bdmvi6ha`).
-- Vencimiento configurado: **9 de diciembre de 2026, 00:00, America/Lima**.
+Antes de una migración, crear una copia reciente de la base y registrar su fecha, origen, vencimiento y versión del esquema. Comprobar las cuotas y la retención desde el panel antes de depender de una copia.
 
-La creación no modificó los registros ni cambió la conexión de Render. El snapshot permanece en el mismo proyecto; no se exportaron datos reales al equipo. No se ha realizado una restauración de este snapshot, por lo que no se afirma que su recuperación completa ya esté probada. La prueba de recuperación descrita abajo se hizo con datos ficticios y pg_dump.
+El respaldo registrado el **2 de diciembre de 2026**, `ensename-antes-roles-final-20261202`, tiene vencimiento configurado para el **9 de diciembre de 2026 a las 00:00, hora de Lima**. Se creó antes de las migraciones `006-administradores.sql`, `007-permisos-administradores.sql` y de la asignación del administrador. Una recuperación de esa copia requiere revisar y aplicar esos cambios antes de utilizar el código que los necesita.
 
-Antes de la exposición y de cambios de esquema, revisar disponibilidad y respaldos en Neon. Esta copia es anterior a `006-administradores.sql`, `007-permisos-administradores.sql` y a la asignación del administrador: una recuperación de ella requiere revisar y aplicar esas migraciones antes de usar la versión final. No se configuró una tarea recurrente ni se cambió el plan del proveedor.
+Se comprobó su creación por listado. Ese snapshot de producción no se ha restaurado; el ensayo descrito abajo utiliza una base local de prueba.
 
-## Exportación cifrada opcional
+### Exportación cifrada
 
-`Respaldar-Postgres.ps1` exporta exclusivamente el esquema `dbo`, sus datos y sus secuencias en formato custom de pg_dump. No exporta roles ni permisos; estos se preparan separadamente mediante SQL revisado. Requiere PostgreSQL 18 y PowerShell 7 en Windows. Para una base externa solicita una contraseña mediante entrada segura, usa conexión directa sin pooler y exige TLS con validación de certificado y hostname.
+[Respaldar-Postgres.ps1](../scripts/Respaldar-Postgres.ps1) exporta el esquema `dbo`, sus datos y secuencias con `pg_dump`. Requiere PowerShell 7 y PostgreSQL 18 en Windows.
 
 ```powershell
-.\scripts\Respaldar-Postgres.ps1 -Servidor 'ep-TU-SERVIDOR.region.aws.neon.tech' -Base neondb -Usuario TU_USUARIO_DE_RESPALDO
+.\scripts\Respaldar-Postgres.ps1 -Servidor 'ep-del-proyecto.region.aws.neon.tech' -Base neondb -Usuario usuario_de_respaldo
 ```
 
-Usar una cuenta autorizada que pueda leer las tablas y los estados de las secuencias. La cuenta limitada de la aplicación no debe ampliarse para hacer respaldos. Si el sistema no reconoce la CA con `-CertificadoRaiz system`, indicar el archivo de la CA confiable; no quitar `verify-full`. No copiar URLs con contraseñas al comando, Git o el chat.
+La conexión debe ser directa, sin `-pooler`, y utiliza TLS con validación del certificado y del nombre del servidor. El script solicita la contraseña mediante entrada segura. La identidad de respaldo necesita acceso a las tablas y al estado de las secuencias; no se amplían los permisos de la aplicación para esta tarea.
 
-El resultado queda en `.local/respaldos/*.dump.dpapi` más su SHA256. DPAPI `CurrentUser` cifra el archivo para **esta cuenta de Windows en este equipo**: no es una copia portátil ni sustituye el respaldo de Neon. No perder el perfil de Windows. Los respaldos incluyen hashes de contraseñas y datos personales, aunque no contraseñas de conexión. No subirlos a Git ni incluirlos en el ZIP de exposición. La huella detecta corrupción accidental; no acredita un archivo recibido de terceros. Solo restaurar copias propias y confiables.
+El resultado queda en `.local/respaldos` como un archivo `.dump.dpapi` y su huella SHA256. DPAPI `CurrentUser` cifra la copia para la misma cuenta de Windows en el mismo equipo. No es una copia portátil: debe conservarse el perfil de Windows que la cifró.
 
-## Prueba de recuperación sin tocar producción
+Los respaldos contienen datos personales y hashes de contraseñas, por lo que quedan fuera de Git y de los paquetes de distribución. La exportación no incluye roles ni permisos SQL; estos se preparan por separado mediante los archivos de despliegue. La huella detecta corrupción del archivo, pero no acredita su procedencia.
+
+## Ensayo local de recuperación
+
+Usar una base aislada y una copia propia de confianza:
 
 ```powershell
 .\scripts\Iniciar-PostgresPruebas.ps1
 .\scripts\Respaldar-Postgres.ps1 -LocalDePrueba -Base ensename
-.\scripts\Probar-Restauracion.ps1 -Respaldo 'RUTA_COMPLETA_AL_ARCHIVO.dump.dpapi' -BaseNueva ensename_restauracion_ensayo
+.\scripts\Probar-Restauracion.ps1 -Respaldo 'RUTA_DE_LA_COPIA.dump.dpapi' -BaseNueva ensename_restauracion_ensayo
 ```
 
-El modo local comprueba que el puerto 55432 de 127.0.0.1 corresponde al directorio aislado `.local/postgres-test`. La restauración no acepta un servidor externo y solo crea bases cuyo nombre comienza por `ensename_restauracion_`. Rechaza destinos existentes y huellas inválidas antes de crear una base. Nunca utiliza `--clean`, `DROP DATABASE` o sustitución de datos. Restaura en una sola transacción, sin propietarios/permisos del origen, y comprueba las siete tablas de la versión final y conteos agregados. El destino se conserva para inspección; si falla, queda disponible para diagnóstico y no se borra automáticamente.
+[Probar-Restauracion.ps1](../scripts/Probar-Restauracion.ps1) comprueba que el puerto `127.0.0.1:55432` corresponde a la instancia aislada del proyecto. Valida la huella y el nombre del destino, que debe comenzar por `ensename_restauracion_`, y rechaza bases existentes.
 
-Validación inicial con una base ficticia: se recuperaron **1 usuario, 1 orientador, 3 especialidades, 2 relaciones y 1 suscripción** y se comprobó la continuación de la secuencia de usuarios. También se verificaron rechazo de destino existente y rechazo de huella inválida. El 2 de diciembre se repitió exportación cifrada y restauración de la versión final: **siete tablas**, con conteos `135|135|10|41|31|0|0` (usuarios, orientadores, especialidades, relaciones, suscripciones, registros pendientes y administradores). Son datos ficticios de la instancia local; no se usaron cuentas de producción. Esta comprobación no equivale a restaurar el snapshot de Neon ni a probar la aplicación completa sobre el destino restaurado.
+La restauración utiliza una sola transacción, sin propietarios ni permisos del origen. Comprueba las siete tablas de la aplicación y sus conteos. Conserva el destino para inspección incluso si ocurre un error, sin sustituir ni eliminar una base existente.
 
-## Recuperación real
+El ensayo realizado recuperó las siete tablas con datos ficticios locales y verificó sus conteos. También se comprobaron el rechazo de un destino existente y de una huella inválida. La prueba acredita esas operaciones del script; queda pendiente completar un recorrido funcional sobre una base restaurada y ensayar la recuperación del snapshot de producción.
 
-1. Determinar si el problema está en el servicio, la configuración o los datos; usar `docs/monitoreo.md`.
-2. Para un fallo de código, redeplegar el último commit válido; no restaurar la base por defecto.
-3. Ante pérdida de datos, identificar respaldo, fecha y cambios que se perderían. Obtener autorización específica antes de restaurar o sustituir una rama/base publicada.
-4. Preferir una rama o base nueva y verificar esquema, conteos, integridad y acceso antes de cambiar la conexión. No dar por recuperado el servicio solo porque se creó un destino.
-5. Si se necesita cambiar credenciales/conexión en Render, hacerlo únicamente en su configuración privada; probar `/salud` y el recorrido público después.
+## Actualización del código y las dependencias
 
-Objetivos iniciales académicos: copia manual antes de cambios y un ensayo de recuperación antes de la exposición. No existe todavía una garantía medida de RPO/RTO, respaldo automático continuo ni prueba de recuperación completa del snapshot de Neon.
+1. Preparar el cambio en una rama de Git e identificar si requiere migraciones.
+2. Si afecta datos o esquema, obtener una copia reciente antes de aplicarlo.
+3. Ejecutar `mvnw.cmd verify` y las pruebas PostgreSQL cuando corresponda.
+4. Revisar el cambio y guardar el commit sin secretos ni respaldos.
+5. Publicar en Render y comprobar la versión y las funciones afectadas.
+6. Si aparece un fallo del código, corregirlo o volver a un commit compatible con el esquema vigente.
 
-## Rutina
+La actualización de una dependencia debe conservar las funciones de registro, ingreso, perfil, catálogo y administración. Los pasos de publicación están en la [guía de despliegue](render-neon.md).
 
-Antes de cambiar código: Git limpio, respaldo cuando afecte datos y criterio de reversión. Después: pruebas pertinentes, revisión de secretos, commit, push y comprobación de la versión. Durante la exposición: consultar `/vivo` y `/salud` puntualmente; no mantenerlos en un bucle. Revisar las cuotas y la retención desde el panel antes de asumir que una copia sigue disponible.
+## Respuesta a incidentes
 
-Pendiente independiente: el rol inicial de consola `ensename_app` sigue sin utilizarse; su desactivación fue rechazada por permisos. No se eliminó ni se reemplazó. La aplicación usa `ensename_runtime`.
+1. Registrar fecha, síntoma, ruta y `X-Request-ID`, sin credenciales ni datos del formulario.
+2. Consultar la [guía de diagnóstico](monitoreo.md) para distinguir un fallo del proceso, código, configuración, correo o base.
+3. Ante pérdida de datos, identificar la copia, su fecha y los cambios posteriores que se perderían. La recuperación de producción requiere la aprobación del responsable.
+4. Restaurar preferentemente en una base o rama nueva. Revisar migraciones, tablas, integridad, secuencias, permisos y acceso con la aplicación.
+5. Cambiar la conexión del servicio solo después de validar el destino. Comprobar `/salud` y los recorridos principales.
+6. Cerrar el incidente con el resultado de la recuperación y las medidas para evitar que se repita.
 
-Fuentes: [backups de Neon](https://neon.com/docs/postgres/backup-restore/backups), [pg_dump 18](https://www.postgresql.org/docs/18/app-pgdump.html), [pg_restore 18](https://www.postgresql.org/docs/18/app-pgrestore.html).
+Los tiempos de recuperación y la pérdida de datos admisible aún no se han medido. El plan debe revisarse cuando cambien el esquema, los servicios utilizados o los requisitos de disponibilidad.

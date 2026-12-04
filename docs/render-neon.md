@@ -1,78 +1,106 @@
-# Publicar ENSEÑA-ME en Render y Neon
+# Instalación y despliegue en Render y Neon
 
-El autor autorizó PostgreSQL tras el rechazo de la oferta gratuita de Azure. El código admite PostgreSQL para Render/Neon, SQL Server para el desarrollo previo y el modo demo. No se copiaron datos personales ni cuentas locales a la nube.
+La aplicación publicada está en [ensename.onrender.com](https://ensename.onrender.com/). Render ejecuta el backend y las vistas web en un contenedor Docker. Neon aloja PostgreSQL y Brevo envía las confirmaciones de correo.
 
-El 22 de noviembre de 2026 se publicó [ENSEÑA-ME](https://ensename.onrender.com) mediante el Blueprint del repositorio, en Render Free y Neon Free (Ohio, PostgreSQL 18). La base inicial es `neondb`, con el esquema `dbo`; el usuario de ejecución es `ensename_runtime`, creado por SQL sin pertenencia a `neon_superuser`. Sus credenciales se configuran únicamente en Render. El 25 de noviembre se verificó el recorrido con la cuenta creada por el autor: perfil guardado, suscripción simulada vigente sin extensión al repetir, publicación autorizada en catálogo, detalle y pantalla previa a WhatsApp. No se enviaron mensajes ni se copiaron datos personales a Git. La operación se describe en [monitoreo](monitoreo.md).
+## Requisitos
 
-El rol `ensename_app` creado inicialmente desde la consola no se utiliza en Render: Neon le asignó permisos adicionales y el propietario SQL rechazó tanto retirar la membresía como deshabilitar el inicio de sesión. Su limpieza sigue pendiente mediante la administración de Neon. No usar ese rol para la aplicación.
+- Repositorio conectado a GitHub.
+- Proyecto y base PostgreSQL en Neon.
+- Servicio web Docker en Render.
+- Remitente verificado y clave de API de Brevo para activar el correo.
 
-## Preparar Neon
+El contenedor incluye Java 21 y Tomcat embebido. Para consultar el código o ejecutar la aplicación localmente, seguir el [README](../README.md).
 
-1. Crear una cuenta en [Neon](https://console.neon.tech/) y seleccionar el plan Free. Elegir una región cercana a la que se utilizará en Render.
-2. Crear el proyecto y elegir la base; el despliegue existente utiliza `neondb`. Conectarse a ella en el editor SQL con su propietario. Los ejemplos de conexión deben usar el nombre real elegido.
-3. Solo en una base nueva, ejecutar `deploy/postgres/001-esquema.sql`. Después ejecutar `003-verificacion-correo.sql`, `005-especialidades.sql` y `006-administradores.sql`. La versión final tiene siete tablas y diez especialidades. En una base existente aplicar únicamente las migraciones pendientes; no repetir 001.
-4. Crear el rol de aplicación `ensename_runtime` con LOGIN y una contraseña segura mediante SQL, conservando el secreto únicamente en Neon y Render. No otorgarle el rol neon_superuser ni hacerlo propietario de las tablas. Una cuenta creada desde la consola puede tener privilegios adicionales; comprobarlos antes de usarla.
-5. Ejecutar `002-permisos.sql`, `004-permisos-correo.sql` y `007-permisos-administradores.sql` como propietario. La aplicación solo tiene SELECT sobre `dbo.administrador`: el registro y el panel no pueden asignar roles. Los archivos están en `deploy/postgres`.
-6. En Connect, obtener el servidor con pooling y el nombre de base. Usar esos datos para construir la URL JDBC del ejemplo. No copiar el prefijo `postgresql://usuario:clave@...` directamente a DB_URL: el usuario y la contraseña se configuran por separado.
+## 1. Preparar la base de datos
 
-El esquema conserva el nombre `dbo` para compartir consultas entre PostgreSQL y SQL Server; es un esquema normal de PostgreSQL, no una dependencia de Microsoft. Las cuentas nuevas usan correo normalizado y un índice único sin distinguir mayúsculas. Las fechas usan timestamptz y la restricción mensual se evalúa en America/Lima, incluyendo finales de mes.
+El despliegue utiliza la base `neondb` y el esquema `dbo`. Este esquema organiza las tablas dentro de PostgreSQL y permite mantener consultas compatibles con la alternativa SQL Server.
 
-## Configurar Render
+Con una identidad propietaria de la base, crear por SQL el rol de ejecución `ensename_runtime` con permiso de inicio de sesión y una contraseña propia. No debe ser propietario de las tablas ni pertenecer a `neon_superuser`.
 
-Para asignar el primer administrador, usar el editor SQL como propietario, identificar el usuario confirmado y añadir su `usuario_id` a `dbo.administrador`. No crear contraseñas nuevas ni exponer hashes. La aplicación no permite cambiar roles desde formularios. Después de una asignación, cerrar sesión y volver a ingresar para cargar los permisos. El administrador conserva la gestión de su perfil y puede consultar cuentas y cambiar el estado de estudiantes en `/admin/cuentas`; no puede deshabilitar administradores.
+Los archivos están en [deploy/postgres](../deploy/postgres). Para una instalación nueva, ejecutarlos en orden:
 
-Para correo real, preparar `003` y `004`, verificar el remitente de Brevo y configurar privadamente `EMAIL_VERIFICACION=true`, `EMAIL_PUBLIC_URL` con la URL HTTPS pública, `EMAIL_FROM` y `BREVO_API_KEY`. No sustituir claves ya configuradas al desplegar. En local, el correo está desactivado por defecto; no usar cuentas ficticias para probar envíos reales.
+| Archivo | Función |
+| --- | --- |
+| `001-esquema.sql` | Tablas principales, restricciones y especialidades iniciales. |
+| `002-permisos.sql` | Acceso limitado del rol de ejecución a las tablas principales. |
+| `003-verificacion-correo.sql` | Solicitudes de registro pendientes de confirmación. |
+| `004-permisos-correo.sql` | Permisos de la aplicación sobre los registros pendientes. |
+| `005-especialidades.sql` | Ampliación del catálogo de especialidades. |
+| `006-administradores.sql` | Tabla de cuentas con permiso administrativo. |
+| `007-permisos-administradores.sql` | Consulta de administradores sin permiso para asignar roles. |
 
-1. Crear una cuenta en [Render](https://dashboard.render.com/) y conectar el repositorio `Herbert-GM/Integrador-proyecto`.
-2. Elegir New → Blueprint y seleccionar el repositorio con `render.yaml`, o crear un Web Service con runtime Docker y Dockerfile en la raíz. Confirmar el plan Free antes de crear el servicio.
-3. Configurar las variables requeridas por el Blueprint: DB_URL, DB_USERNAME y DB_PASSWORD. No introducirlas en Git, capturas o mensajes del chat.
-4. DB_USERNAME debe coincidir con el rol limitado creado por SQL (`ensename_runtime` en el despliegue actual). DB_PASSWORD es la contraseña propia de ese rol. DB_URL sigue este formato, sustituyendo servidor y base:
+En una base existente, aplicar solo las migraciones pendientes. El archivo `001` está destinado a una base nueva. Antes de cambiar un esquema con datos, preparar un [respaldo](mantenimiento.md).
+
+La estructura completa contiene siete tablas: `usuario`, `orientador`, `especialidad`, `orientadorespecialidad`, `suscripcion`, `registropendiente` y `administrador`.
+
+## 2. Crear el servicio en Render
+
+1. Conectar el repositorio `Herbert-GM/Integrador-proyecto`.
+2. Crear un Blueprint con [render.yaml](../render.yaml) o un Web Service Docker con el [Dockerfile](../Dockerfile) de la raíz.
+3. Configurar las variables del servicio indicadas abajo.
+4. Establecer `/vivo` como ruta de comprobación de salud. El puerto lo proporciona Render mediante `PORT`.
+
+El Dockerfile compila con Maven, ejecuta las pruebas independientes de bases externas y genera el JAR. La imagen de ejecución utiliza un usuario sin privilegios.
+
+### Variables de configuración
+
+| Variable | Valor o propósito |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `postgres,produccion`. |
+| `SERVER_ADDRESS` | `0.0.0.0`. |
+| `DB_URL` | Conexión JDBC a PostgreSQL con TLS. |
+| `DB_USERNAME` | `ensename_runtime`. |
+| `DB_PASSWORD` | Contraseña privada del rol de ejecución. |
+| `EMAIL_VERIFICACION` | `true` después de preparar las tablas y el servicio de correo. |
+| `EMAIL_PUBLIC_URL` | URL HTTPS pública de la aplicación. |
+| `EMAIL_FROM` | Dirección del remitente verificado en Brevo. |
+| `BREVO_API_KEY` | Clave privada de la API de Brevo. |
+
+Ejemplo de `DB_URL`, sustituyendo el servidor por el del proyecto:
 
 ```text
-jdbc:postgresql://ep-del-proyecto-pooler.region.aws.neon.tech/ensename?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
+jdbc:postgresql://ep-del-proyecto-pooler.region.aws.neon.tech/neondb?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
 ```
 
-5. El Blueprint establece SPRING_PROFILES_ACTIVE=postgres,produccion y SERVER_ADDRESS=0.0.0.0. La aplicación utiliza el PORT que asigne Render. El contenedor ejecuta Java 21 con un usuario sin privilegios y limita la proporción de memoria utilizada por el heap.
-6. Render construye la imagen, ejecuta las pruebas independientes del motor y publica la URL HTTPS. No es necesario subir el JAR manualmente ni instalar el controlador de Windows.
+El usuario y la contraseña se configuran por separado, fuera de la URL. La conexión valida el certificado y el nombre del servidor. Las credenciales se guardan en la configuración privada de Render y no se incluyen en archivos versionados.
 
-La aplicación exige conexión TLS con certificado y hostname verificados en producción. La fábrica SSL utiliza el almacén de confianza de Java. No desactivar la validación si aparece un error: comprobar el hostname de Neon y el certificado de la imagen Java.
+La referencia de variables está en [configuracion.env.example](../deploy/postgres/configuracion.env.example). En producción, `CATALOGO_EJEMPLOS` permite activar o desactivar los perfiles ilustrativos del catálogo, habilitados de forma predeterminada.
 
-## Comprobar el despliegue
+## 3. Habilitar el correo y el primer administrador
 
-La publicación actual es manual: verificar las pruebas, hacer commit y push a `main`, abrir Render → servicio ENSEÑA-ME → Manual Deploy → Deploy latest commit. Esperar estado Live y comprobar que el commit coincide con GitHub. Un push por sí solo no demuestra que la versión ya esté publicada.
+Verificar el remitente en Brevo y completar las variables de correo antes de establecer `EMAIL_VERIFICACION=true`. La URL pública se utiliza para construir los enlaces de confirmación.
 
-- `/vivo` verifica que el proceso responde sin consultar PostgreSQL; se utiliza para las comprobaciones automáticas de Render.
-- `/salud` comprueba la conexión con PostgreSQL. Consultarlo manualmente tras publicar, evitando sondeos constantes que mantengan Neon activo.
-- Registrar una cuenta de prueba propia, ingresar, completar el perfil, activar la suscripción simulada y habilitar publicación.
-- Comprobar catálogo, filtro, detalle y aviso antes de WhatsApp. No enviar mensajes a teléfonos ficticios.
-- Ocultar el perfil y comprobar que sus rutas de detalle y contacto devuelven 404.
-- Cerrar sesión y verificar que las pantallas privadas requieren ingreso.
-- Reiniciar o volver a desplegar y verificar que los datos se mantienen en Neon.
-- Ingresar con una cuenta administradora y verificar `/admin/cuentas`. Con una cuenta estudiante la misma ruta debe responder 403; sin sesión debe solicitar ingreso. Probar cambios de estado únicamente sobre una cuenta de ensayo autorizada.
-- Verificar HTTPS y cookies Secure, HttpOnly y SameSite. Comprobar que el proxy de Render trata correctamente las cabeceras reenviadas antes de confiar en la IP de cliente para los límites de acceso.
+Para asignar el primer administrador:
 
-## Pruebas locales reproducibles
+1. Registrar y confirmar la cuenta desde la aplicación.
+2. Identificar su `usuario_id` en la base.
+3. Añadir ese identificador a `dbo.administrador` usando la identidad propietaria.
+4. Cerrar sesión y volver a ingresar para cargar los permisos.
 
-Se utiliza una instancia PostgreSQL 18 aislada dentro de `.local/postgres-test`, en 127.0.0.1:55432. El script no modifica el servicio PostgreSQL ya instalado ni SQL Server. Esta instancia de pruebas usa trust solo para acceso local y nunca debe exponerse ni desplegarse.
+El registro público siempre crea estudiantes. El panel no permite cambiar roles ni deshabilitar administradores. Ver [autenticación y permisos](seguridad.md).
 
-```powershell
-.\scripts\Iniciar-PostgresPruebas.ps1
-$env:RUN_POSTGRES_TESTS='true'
-.\mvnw.cmd verify
-```
+## 4. Publicar una versión
 
-Las pruebas web se ejecutan realmente sobre PostgreSQL y revierten los datos al terminar. La prueba de concurrencia crea una cuenta aleatoria temporal y la limpia en esa misma base aislada. Para detenerla:
+1. Ejecutar las pruebas pertinentes con `mvnw.cmd verify`.
+2. Guardar los cambios con un commit y hacer push a `main`.
+3. En Render, abrir el servicio y elegir **Manual Deploy > Deploy latest commit**.
+4. Esperar el estado **Live** y comprobar que el commit coincide con la versión que se quiere publicar.
+5. Revisar el enlace público y las comprobaciones funcionales siguientes.
 
-```powershell
-& 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D '.local\postgres-test' -m fast -w stop
-```
+Un push actualiza el repositorio. El despliegue de la aplicación se realiza desde Render.
 
-Para ejecutar la aplicación con la base local de pruebas: `mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=postgres`. No usar el perfil produccion sin TLS ni secretos configurados.
+## Comprobación después de publicar
 
-## Límites de la alternativa gratuita
+| Comprobación | Resultado esperado |
+| --- | --- |
+| `/vivo` | HTTP 200 y `estado=disponible`. |
+| `/salud` | HTTP 200 cuando la conexión con PostgreSQL funciona. |
+| Registro y confirmación | El correo permite confirmar la cuenta e ingresar. |
+| Perfil propio | Los cambios permanecen al volver a cargar la página. |
+| Publicación | Un perfil completo y vigente aparece cuando su propietario lo autoriza. |
+| Panel administrativo | El administrador accede, el estudiante recibe 403 y el visitante debe ingresar. |
+| Cierre de sesión | Las rutas privadas vuelven a solicitar ingreso. |
 
-Render Free puede suspender la aplicación tras inactividad y tardar en atender la siguiente visita. Neon Free tiene cuotas de almacenamiento y cómputo; comprobar las vigentes en su panel. Si un proveedor solicita un cambio a pago, revisar la decisión con el autor antes de aceptarlo. El límite de intentos de ENSEÑA-ME sigue siendo local por instancia y se restablece al reiniciar.
+Los casos que cambian estados o visibilidad deben ensayarse con cuentas de prueba. La [guía de monitoreo](monitoreo.md) describe cómo comprobar el servicio y diagnosticar fallos.
 
-La oferta gratuita de Render Postgres tiene caducidad; por eso el diseño utiliza una base independiente en Neon. El dominio público responde mediante HTTPS y el recorrido principal ya se verificó con el autor. Los casos de ocultamiento y vencimiento se prueban sobre datos aislados, sin modificar la publicación ni las fechas de su cuenta real.
-
-Referencias oficiales: [Docker en Render](https://render.com/docs/docker), [Blueprints](https://render.com/docs/blueprint-spec), [comprobaciones de salud](https://render.com/docs/health-checks), [límites gratuitos de Render](https://render.com/docs/free), [Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project), [TLS en pgJDBC](https://jdbc.postgresql.org/documentation/ssl/).
+La primera solicitud después de un periodo de inactividad puede tardar mientras se reactiva el servicio. Revisar las cuotas del alojamiento y la retención de respaldos como parte del mantenimiento.
